@@ -81,7 +81,7 @@
         <div><label>الكاميرا</label>
           <select id="cfgFacing"><option value="environment">الخلفية</option><option value="user">الأمامية</option></select></div>
         <div><label>دقة التحليل</label>
-          <select id="cfgModel"><option value="lite">سريع</option><option value="full">دقيق</option></select></div>
+          <select id="cfgModel"><option value="full">دقيق</option><option value="lite">سريع</option></select></div>
       </div>
       <label>رابط Apps Script</label>
       <input id="cfgUrl" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec">
@@ -108,6 +108,7 @@ const store = {
 const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbx3-1XoE-RX8bDSvdZUoSCjzKp2izy_0w7ZSV2OsWHH7HzaYTzkc93nXFH0c38CZRK65Q/exec';
 let cfg = store.get('reba_cfg', { line:'', abs:20, facing:'environment', model:'lite', url:DEFAULT_URL });
 if(!cfg.url) cfg.url = DEFAULT_URL;
+if(!cfg.v2){ cfg.model='full'; cfg.v2=true; store.set('reba_cfg',cfg); }
 let stations = store.get('reba_stations', []);
 $('cfgLine').value = cfg.line; $('cfgAbs').value = cfg.abs; $('cfgFacing').value = cfg.facing;
 $('cfgModel').value = cfg.model; $('cfgUrl').value = cfg.url;
@@ -150,8 +151,9 @@ function risk(s){
 }
 function riskHex(s){ return s<=1?'#2e9e5b':s<=3?'#8bbf3a':s<=7?'#e0a21b':s<=10?'#e2612b':'#c62a3a'; }
 
-// world landmarks: meters, y points down
-function computeREBA(w){
+// world landmarks: meters, y points down; v = visibility per landmark
+function computeREBA(w, v){
+  const seen = i => (v[i]||0) >= 0.5;
   const sh = mid(w[11],w[12]), hp = mid(w[23],w[24]), ear = mid(w[7],w[8]);
   const trunk = sub(sh,hp), up = {x:0,y:-1,z:0};
   const hipLine = norm(sub(w[24],w[23])), shLine = norm(sub(w[12],w[11]));
@@ -164,36 +166,49 @@ function computeREBA(w){
   trunkS = clamp(trunkS,1,5);
   // neck
   const nf = ang(sub(ear,sh), trunk);
-  let neckS = nf>20?2:1;
-  if(ang(sub(w[8],w[7]), sub(w[12],w[11]))>20) neckS++;
+  let neckS = 1;
+  if(seen(7)||seen(8)){
+    neckS = nf>20?2:1;
+    if(seen(7)&&seen(8) && ang(sub(w[8],w[7]), sub(w[12],w[11]))>20) neckS++;
+  }
   neckS = clamp(neckS,1,3);
-  // legs
-  const kL = 180-ang(sub(w[23],w[25]), sub(w[27],w[25]));
-  const kR = 180-ang(sub(w[24],w[26]), sub(w[28],w[26]));
-  const kf = Math.max(kL,kR);
-  let legS = Math.abs(w[27].y-w[28].y)>0.12 ? 2 : 1;
-  if(kf>60) legS+=2; else if(kf>30) legS+=1;
+  // legs: seated or hidden legs = 1
+  const kneesSeen = seen(25)||seen(26);
+  const downV = {x:0,y:1,z:0};
+  const thighL = ang(sub(w[25],w[23]), downV), thighR = ang(sub(w[26],w[24]), downV);
+  const seated = kneesSeen && Math.min(thighL,thighR) > 50;
+  let legS = 1;
+  if(kneesSeen && !seated && (seen(27)||seen(28))){
+    const kL = 180-ang(sub(w[23],w[25]), sub(w[27],w[25]));
+    const kR = 180-ang(sub(w[24],w[26]), sub(w[28],w[26]));
+    const kf = Math.max(kL,kR);
+    legS = (seen(27)&&seen(28)&&Math.abs(w[27].y-w[28].y)>0.12) ? 2 : 1;
+    if(kf>60) legS+=2; else if(kf>30) legS+=1;
+  }
   legS = clamp(legS,1,4);
   const A = TA[trunkS-1][neckS-1][legS-1];
   // arms (worse side)
   const down = sub(hp,sh);
-  let best = {B:0};
+  let best = {B:1,uaS:1,laS:1,wrS:1};
   [[11,13,15,19,-1],[12,14,16,20,1]].forEach(([s,e,wr,ix,sign])=>{
+    if(!seen(e)) return;
     const ua = sub(w[e],w[s]);
     const uf = ang(ua, down);
     let uaS = uf<20?1:uf<45?2:uf<90?3:4;
     const lat = Math.asin(clamp(dot(norm(ua),shLine),-1,1))*180/Math.PI*sign;
     if(lat>30) uaS++;
     uaS = clamp(uaS,1,6);
-    const ef = 180-ang(sub(w[s],w[e]), sub(w[wr],w[e]));
-    const laS = (ef>=60 && ef<=100)?1:2;
-    const wf = ang(sub(w[wr],w[e]), sub(w[ix],w[wr]));
-    const wrS = wf>15?2:1;
+    let laS = 1, wrS = 1;
+    if(seen(wr)){
+      const ef = 180-ang(sub(w[s],w[e]), sub(w[wr],w[e]));
+      laS = (ef>=60 && ef<=100)?1:2;
+      if(seen(ix)){ const wf = ang(sub(w[wr],w[e]), sub(w[ix],w[wr])); wrS = wf>15?2:1; }
+    }
     const B = TB[uaS-1][laS-1][wrS-1];
     if(B>best.B) best = {B,uaS,laS,wrS};
   });
   const C = TC[clamp(A,1,12)-1][clamp(best.B,1,12)-1];
-  return {score:C, trunk:trunkS, neck:neckS, legs:legS, ua:best.uaS, la:best.laS, wr:best.wrS};
+  return {score:C, trunk:trunkS, neck:neckS, legs:legS, ua:best.uaS, la:best.laS, wr:best.wrS, seated};
 }
 
 // ---------- stations UI ----------
@@ -255,7 +270,7 @@ async function loadModel(){
   setStatus('جاري تحميل نموذج قراءة الجسم...');
   const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
   const opts = d=>({ baseOptions:{modelAssetPath:MODELS[cfg.model], delegate:d}, runningMode:'VIDEO', numPoses:4,
-    minPoseDetectionConfidence:0.5, minPosePresenceConfidence:0.5, minTrackingConfidence:0.5 });
+    minPoseDetectionConfidence:0.7, minPosePresenceConfidence:0.7, minTrackingConfidence:0.6 });
   try{ landmarker = await PoseLandmarker.createFromOptions(vision, opts('GPU')); }
   catch(e){ landmarker = await PoseLandmarker.createFromOptions(vision, opts('CPU')); }
   drawer = new DrawingUtils(ctx);
@@ -310,20 +325,22 @@ $('btnRec').onclick=async()=>{
   }
 };
 
-// per-second aggregation
+// aggregation every 3 seconds (median score of the window)
+const WIN=3;
 setInterval(()=>{
-  if(!recording) return;
   const now=Date.now();
   stations.forEach(s=>{
     if(!s.frameScores.length) return;
     const arr=s.frameScores.sort((a,b)=>a.score-b.score);
     const m=arr[Math.floor(arr.length/2)]; s.frameScores=[];
-    s.secPresent++; s.sumScore+=m.score; if(m.score>=8) s.secHigh++;
+    s.cur=m;
+    if(!recording) return;
+    s.secPresent+=WIN; s.sumScore+=m.score*WIN; if(m.score>=8) s.secHigh+=WIN;
     const row=[session,cfg.line,s.name,dStr(now),tStr(now),m.score,risk(m.score).t,m.trunk,m.neck,m.legs,m.ua,m.la,m.wr,m.count];
     rebaRows.push(row); allReba.push(row);
   });
   renderStations();
-},1000);
+},WIN*1000);
 
 // send to Google Sheet every 10s
 async function flush(){
@@ -351,17 +368,14 @@ function loop(){
   const people=[];
   (res.landmarks||[]).forEach((lm,i)=>{
     const w=res.worldLandmarks[i]; if(!w) return;
-    const hv=(lm[23].visibility+lm[24].visibility)/2;
-    const pos = hv>0.4 ? {x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2} : {x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2};
-    const reba=computeREBA(w);
-    people.push({lm,pos,reba});
-    const col=riskHex(reba.score);
-    drawer.drawConnectors(lm,PoseLandmarker.POSE_CONNECTIONS,{color:col,lineWidth:4});
-    drawer.drawLandmarks(lm,{color:'#ffffff',fillColor:col,radius:3});
-    const hx=lm[0].x*cv.width, hy=Math.max(20,lm[0].y*cv.height-30);
-    ctx.font='bold 22px Cairo, sans-serif'; ctx.textAlign='center';
-    ctx.fillStyle=col; ctx.fillRect(hx-46,hy-22,92,30);
-    ctx.fillStyle='#fff'; ctx.fillText('REBA '+reba.score,hx,hy);
+    const vis=lm.map(p=>p.visibility??0);
+    // reject weak / fake bodies (clothes on chairs, partial shapes)
+    if(vis[11]<0.65 || vis[12]<0.65) return;
+    const hv=(vis[23]+vis[24])/2;
+    if(hv<0.5) return;
+    const shM={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2}, hpM={x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2};
+    if(Math.hypot(shM.x-hpM.x,shM.y-hpM.y)<0.06) return;
+    people.push({lm,w,vis,pos:hpM,reba:null});
   });
 
   stations.forEach(s=>{
@@ -371,13 +385,17 @@ function loop(){
     if(inside.length){
       const cx=(r.x1+r.x2)/2, cy=(r.y1+r.y2)/2;
       chosen=inside.sort((a,b)=>Math.hypot(a.pos.x-cx,a.pos.y-cy)-Math.hypot(b.pos.x-cx,b.pos.y-cy))[0];
-      s.cur=chosen.reba; s.present=true; s.lastSeen=now;
-      if(recording){
-        s.frameScores.push({...chosen.reba,count:people.length});
-        if(s.absent){ s.absent=false; addEvent(s,'رجوع',now,Math.round((now-s.leftAt)/1000),''); }
-      }
+      // smooth the body between frames
+      const a=0.3;
+      s.sw = s.sw ? chosen.w.map((p,i)=>({x:s.sw[i].x+a*(p.x-s.sw[i].x),y:s.sw[i].y+a*(p.y-s.sw[i].y),z:s.sw[i].z+a*(p.z-s.sw[i].z)}))
+                  : chosen.w.map(p=>({x:p.x,y:p.y,z:p.z}));
+      chosen.reba=computeREBA(s.sw,chosen.vis);
+      s.live=chosen.reba; s.present=true; s.lastSeen=now;
+      s.frameScores.push({...chosen.reba,count:people.length});
+      if(recording && s.absent){ s.absent=false; addEvent(s,'رجوع',now,Math.round((now-s.leftAt)/1000),''); }
     }else{
       s.present=false;
+      if(now-s.lastSeen>1500) s.sw=null;
       if(recording && !s.absent && now-s.lastSeen>=cfg.abs*1000){
         s.absent=true; s.leftAt=s.lastSeen; s.cur=null;
         addEvent(s,'خروج من المحطة',s.lastSeen,'',`مسجّل بعد ${cfg.abs} ثانية غياب`);
@@ -386,12 +404,28 @@ function loop(){
     // draw station box
     const x=r.x1*cv.width,y=r.y1*cv.height,w=(r.x2-r.x1)*cv.width,h=(r.y2-r.y1)*cv.height;
     const col = s.absent?'#c62a3a': (s.present&&s.cur? riskHex(s.cur.score):'#0f7a5c');
+    if(chosen) chosen.station=s;
     ctx.lineWidth=4; ctx.strokeStyle=col; ctx.setLineDash(s.present?[]:[12,8]); ctx.strokeRect(x,y,w,h); ctx.setLineDash([]);
     ctx.font='bold 20px Cairo, sans-serif'; ctx.textAlign='right';
     const label=s.name+(s.absent?' · غايب':'');
     const tw=ctx.measureText(label).width+16;
     ctx.fillStyle=col; ctx.fillRect(x+w-tw,y,tw,28);
     ctx.fillStyle='#fff'; ctx.fillText(label,x+w-8,y+21);
+  });
+
+  // draw bodies: station score (3-second median) for workers in stations
+  people.forEach(p=>{
+    const sc = p.station ? (p.station.cur?p.station.cur.score:p.reba.score) : computeREBA(p.w,p.vis).score;
+    const col = riskHex(sc);
+    drawer.drawConnectors(p.lm,PoseLandmarker.POSE_CONNECTIONS,{color:col,lineWidth:4});
+    drawer.drawLandmarks(p.lm,{color:'#ffffff',fillColor:col,radius:3});
+    const seatTxt = p.station&&p.reba&&p.reba.seated ? ' · قاعد' : '';
+    const txt='REBA '+sc+seatTxt;
+    const hx=p.lm[0].x*cv.width, hy=Math.max(24,p.lm[0].y*cv.height-30);
+    ctx.font='bold 22px Cairo, sans-serif'; ctx.textAlign='center';
+    const tw=ctx.measureText(txt).width+20;
+    ctx.fillStyle=col; ctx.fillRect(hx-tw/2,hy-22,tw,30);
+    ctx.fillStyle='#fff'; ctx.fillText(txt,hx,hy);
   });
 
   if(drawMode&&dragStart&&dragNow){
