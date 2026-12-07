@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>REBA Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f3f6f4; --card:#ffffff; --ink:#1d2a26; --muted:#6b7b75; --line:#dfe7e3;
+    --brand:#0f7a5c; --brand2:#e6f4ee;
+    --r1:#2e9e5b; --r2:#8bbf3a; --r3:#e0a21b; --r4:#e2612b; --r5:#c62a3a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  header h1{margin:0;font-size:18px;font-weight:800;color:var(--brand)}
+  #status{font-size:12px;color:var(--muted)}
+  main{max-width:1200px;margin:0 auto;padding:10px;display:grid;gap:10px;grid-template-columns:1fr}
+  @media(min-width:900px){main{grid-template-columns:1.6fr 1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+  .stage{position:relative;background:#e9eeec;border-radius:12px;overflow:hidden;min-height:200px}
+  video{display:none}
+  canvas#view{width:100%;display:block}
+  canvas#view.drawing{touch-action:none;cursor:crosshair;outline:3px dashed var(--brand)}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  button{font-family:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer}
+  button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  button.danger{background:#fff1f2;color:var(--r5);border-color:#f5c2c7}
+  button.on{background:var(--brand2);border-color:var(--brand);color:var(--brand)}
+  button:disabled{opacity:.5}
+  h2{font-size:15px;margin:2px 0 8px}
+  label{font-size:13px;color:var(--muted);display:block;margin-top:6px}
+  input,select{font-family:inherit;font-size:14px;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+  .stations{display:grid;gap:8px}
+  .st{border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+  .score{width:54px;height:54px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#fff;background:#b7c3bf}
+  .st .name input{font-weight:700;padding:4px 6px}
+  .st .meta{font-size:12px;color:var(--muted);margin-top:3px}
+  .badge{font-size:12px;padding:2px 8px;border-radius:20px;display:inline-block}
+  .in{background:#e7f6ec;color:var(--r1)}
+  .out{background:#fdecee;color:var(--r5)}
+  .log{max-height:260px;overflow:auto;font-size:13px}
+  .log div{padding:5px 2px;border-bottom:1px solid var(--line)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hint{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>REBA Live</h1>
+  <span id="status">جاري التحميل...</span>
+</header>
+
+<main>
+  <section class="card">
+    <div class="stage"><video id="video" playsinline muted></video><canvas id="view"></canvas></div>
+    <div class="row">
+      <button id="btnCam" class="primary">تشغيل الكاميرا</button>
+      <button id="btnDraw">رسم محطة</button>
+      <button id="btnRec" disabled>بدء التسجيل</button>
+      <button id="btnXlsx">تحميل Excel</button>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:10px;align-content:start">
+    <div class="card">
+      <h2>المحطات</h2>
+      <div id="stations" class="stations"></div>
+    </div>
+    <div class="card">
+      <h2>سجل الخروج والرجوع</h2>
+      <div id="log" class="log"></div>
+    </div>
+    <div class="card">
+      <h2>الإعدادات</h2>
+      <div class="grid2">
+        <div><label>اسم الخط</label><input id="cfgLine" placeholder="مثال: مصنع C - الخط الرئيسي"></div>
+        <div><label>ثواني الغياب</label><input id="cfgAbs" type="number" min="5" value="20"></div>
+        <div><label>الكاميرا</label>
+          <select id="cfgFacing"><option value="environment">الخلفية</option><option value="user">الأمامية</option></select></div>
+        <div><label>دقة التحليل</label>
+          <select id="cfgModel"><option value="lite">سريع</option><option value="full">دقيق</option></select></div>
+      </div>
+      <label>رابط Apps Script</label>
+      <input id="cfgUrl" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec">
+      <div class="row"><button id="btnSave">حفظ الإعدادات</button><button id="btnClear" class="danger">مسح كل المحطات</button></div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { PoseLandmarker, FilesetResolver, DrawingUtils } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const $ = id => document.getElementById(id);
+const video = $('video'), cv = $('view'), ctx = cv.getContext('2d');
+const MODELS = {
+  lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+  full: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+};
+
+// ---------- storage ----------
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbx3-1XoE-RX8bDSvdZUoSCjzKp2izy_0w7ZSV2OsWHH7HzaYTzkc93nXFH0c38CZRK65Q/exec';
+let cfg = store.get('reba_cfg', { line:'', abs:20, facing:'environment', model:'lite', url:DEFAULT_URL });
+if(!cfg.url) cfg.url = DEFAULT_URL;
+let stations = store.get('reba_stations', []);
+$('cfgLine').value = cfg.line; $('cfgAbs').value = cfg.abs; $('cfgFacing').value = cfg.facing;
+$('cfgModel').value = cfg.model; $('cfgUrl').value = cfg.url;
+
+// ---------- REBA tables ----------
+const TA = [
+ [[1,2,3,4],[1,2,3,4],[3,3,5,6]],
+ [[2,3,4,5],[3,4,5,6],[4,5,6,7]],
+ [[2,4,5,6],[4,5,6,7],[5,6,7,8]],
+ [[3,5,6,7],[5,6,7,8],[6,7,8,9]],
+ [[4,6,7,8],[6,7,8,9],[7,8,9,9]]];
+const TB = [
+ [[1,2,2],[1,2,3]],
+ [[1,2,3],[2,3,4]],
+ [[3,4,5],[4,5,5]],
+ [[4,5,5],[5,6,7]],
+ [[6,7,8],[7,8,8]],
+ [[7,8,8],[8,9,9]]];
+const TC = [
+ [1,1,1,2,3,3,4,5,6,7,7,7],[1,2,2,3,4,4,5,6,6,7,7,8],[2,3,3,3,4,5,6,7,7,8,8,8],
+ [3,4,4,4,5,6,7,8,8,9,9,9],[4,4,4,5,6,7,8,8,9,9,9,9],[6,6,6,7,8,8,9,9,10,10,10,10],
+ [7,7,7,8,9,9,9,10,10,11,11,11],[8,8,8,9,10,10,10,10,10,11,11,11],[9,9,9,10,10,10,11,11,11,12,12,12],
+ [10,10,10,11,11,11,11,12,12,12,12,12],[11,11,11,11,12,12,12,12,12,12,12,12],[12,12,12,12,12,12,12,12,12,12,12,12]];
+
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
+const len=v=>Math.hypot(v.x,v.y,v.z)||1e-9;
+const norm=v=>{const l=len(v);return {x:v.x/l,y:v.y/l,z:v.z/l};};
+const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const ang=(a,b)=>Math.acos(clamp(dot(a,b)/(len(a)*len(b)),-1,1))*180/Math.PI;
+const flat=v=>({x:v.x,y:0,z:v.z});
+
+function risk(s){
+  if(s<=1) return {t:'مهمل', c:'var(--r1)'};
+  if(s<=3) return {t:'منخفض', c:'var(--r2)'};
+  if(s<=7) return {t:'متوسط', c:'var(--r3)'};
+  if(s<=10) return {t:'عالي', c:'var(--r4)'};
+  return {t:'عالي جدًا', c:'var(--r5)'};
+}
+function riskHex(s){ return s<=1?'#2e9e5b':s<=3?'#8bbf3a':s<=7?'#e0a21b':s<=10?'#e2612b':'#c62a3a'; }
+
+// world landmarks: meters, y points down
+function computeREBA(w){
+  const sh = mid(w[11],w[12]), hp = mid(w[23],w[24]), ear = mid(w[7],w[8]);
+  const trunk = sub(sh,hp), up = {x:0,y:-1,z:0};
+  const hipLine = norm(sub(w[24],w[23])), shLine = norm(sub(w[12],w[11]));
+  // trunk
+  const tf = ang(trunk, up);
+  let trunkS = tf<5?1:tf<20?2:tf<60?3:4;
+  const side = Math.abs(Math.asin(clamp(dot(norm(trunk),hipLine),-1,1))*180/Math.PI);
+  const twist = ang(flat(shLine), flat(hipLine));
+  if(side>10 || twist>20) trunkS++;
+  trunkS = clamp(trunkS,1,5);
+  // neck
+  const nf = ang(sub(ear,sh), trunk);
+  let neckS = nf>20?2:1;
+  if(ang(sub(w[8],w[7]), sub(w[12],w[11]))>20) neckS++;
+  neckS = clamp(neckS,1,3);
+  // legs
+  const kL = 180-ang(sub(w[23],w[25]), sub(w[27],w[25]));
+  const kR = 180-ang(sub(w[24],w[26]), sub(w[28],w[26]));
+  const kf = Math.max(kL,kR);
+  let legS = Math.abs(w[27].y-w[28].y)>0.12 ? 2 : 1;
+  if(kf>60) legS+=2; else if(kf>30) legS+=1;
+  legS = clamp(legS,1,4);
+  const A = TA[trunkS-1][neckS-1][legS-1];
+  // arms (worse side)
+  const down = sub(hp,sh);
+  let best = {B:0};
+  [[11,13,15,19,-1],[12,14,16,20,1]].forEach(([s,e,wr,ix,sign])=>{
+    const ua = sub(w[e],w[s]);
+    const uf = ang(ua, down);
+    let uaS = uf<20?1:uf<45?2:uf<90?3:4;
+    const lat = Math.asin(clamp(dot(norm(ua),shLine),-1,1))*180/Math.PI*sign;
+    if(lat>30) uaS++;
+    uaS = clamp(uaS,1,6);
+    const ef = 180-ang(sub(w[s],w[e]), sub(w[wr],w[e]));
+    const laS = (ef>=60 && ef<=100)?1:2;
+    const wf = ang(sub(w[wr],w[e]), sub(w[ix],w[wr]));
+    const wrS = wf>15?2:1;
+    const B = TB[uaS-1][laS-1][wrS-1];
+    if(B>best.B) best = {B,uaS,laS,wrS};
+  });
+  const C = TC[clamp(A,1,12)-1][clamp(best.B,1,12)-1];
+  return {score:C, trunk:trunkS, neck:neckS, legs:legS, ua:best.uaS, la:best.laS, wr:best.wrS};
+}
+
+// ---------- stations UI ----------
+let drawMode=false, dragStart=null, dragNow=null;
+function saveStations(){ store.set('reba_stations', stations.map(s=>({id:s.id,name:s.name,r:s.r}))); }
+function newRuntime(s){ Object.assign(s,{present:false,lastSeen:0,absent:false,leftAt:0,frameScores:[],cur:null,secPresent:0,secHigh:0,sumScore:0}); }
+stations.forEach(newRuntime);
+
+function renderStations(){
+  const box = $('stations');
+  if(!stations.length){ box.innerHTML = '<div class="hint">اضغط "رسم محطة" وارسم مربع على مكان كل عامل.</div>'; return; }
+  box.innerHTML = stations.map(s=>{
+    const sc = s.cur?s.cur.score:'-';
+    const rk = s.cur?risk(s.cur.score):{t:'',c:'#b7c3bf'};
+    const avg = s.secPresent? (s.sumScore/s.secPresent).toFixed(1):'-';
+    const hi = s.secPresent? Math.round(s.secHigh*100/s.secPresent)+'%':'-';
+    const st = s.absent?'<span class="badge out">غايب</span>':(s.present?'<span class="badge in">موجود</span>':'<span class="badge">—</span>');
+    return `<div class="st" data-id="${s.id}">
+      <div class="score" style="background:${rk.c}">${sc}</div>
+      <div class="name"><input value="${s.name}" data-id="${s.id}">
+        <div class="meta">${st} ${rk.t?'· '+rk.t:''} · المتوسط ${avg} · وقت الخطر العالي ${hi}</div></div>
+      <button class="danger" data-del="${s.id}">حذف</button></div>`;
+  }).join('');
+}
+$('stations').addEventListener('change', e=>{
+  const id=e.target.dataset.id; if(!id) return;
+  const s=stations.find(x=>x.id==id); if(s){ s.name=e.target.value.trim()||s.name; saveStations(); }
+});
+$('stations').addEventListener('click', e=>{
+  const id=e.target.dataset.del; if(!id) return;
+  stations = stations.filter(x=>x.id!=id); saveStations(); renderStations();
+});
+$('btnClear').onclick=()=>{ stations=[]; saveStations(); renderStations(); };
+
+function normPt(ev){ const r=cv.getBoundingClientRect(); return {x:clamp((ev.clientX-r.left)/r.width,0,1), y:clamp((ev.clientY-r.top)/r.height,0,1)}; }
+$('btnDraw').onclick=()=>{ drawMode=!drawMode; $('btnDraw').classList.toggle('on',drawMode); cv.classList.toggle('drawing',drawMode); };
+cv.addEventListener('pointerdown',e=>{ if(!drawMode) return; dragStart=normPt(e); dragNow=dragStart; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove',e=>{ if(drawMode&&dragStart) dragNow=normPt(e); });
+cv.addEventListener('pointerup',e=>{
+  if(!drawMode||!dragStart) return;
+  const a=dragStart,b=normPt(e); dragStart=null;
+  const r={x1:Math.min(a.x,b.x),y1:Math.min(a.y,b.y),x2:Math.max(a.x,b.x),y2:Math.max(a.y,b.y)};
+  if(r.x2-r.x1<0.04||r.y2-r.y1<0.04) return;
+  const s={id:Date.now(),name:'محطة '+(stations.length+1),r}; newRuntime(s);
+  stations.push(s); saveStations(); renderStations();
+  drawMode=false; $('btnDraw').classList.remove('on'); cv.classList.remove('drawing');
+});
+
+// ---------- settings ----------
+$('btnSave').onclick=()=>{
+  cfg={ line:$('cfgLine').value.trim(), abs:Math.max(5,+$('cfgAbs').value||20), facing:$('cfgFacing').value, model:$('cfgModel').value, url:$('cfgUrl').value.trim() };
+  store.set('reba_cfg',cfg); setStatus('تم حفظ الإعدادات');
+};
+function setStatus(t){ $('status').textContent=t; }
+
+// ---------- model + camera ----------
+let landmarker=null, drawer=null, stream=null, running=false;
+async function loadModel(){
+  setStatus('جاري تحميل نموذج قراءة الجسم...');
+  const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  const opts = d=>({ baseOptions:{modelAssetPath:MODELS[cfg.model], delegate:d}, runningMode:'VIDEO', numPoses:4,
+    minPoseDetectionConfidence:0.5, minPosePresenceConfidence:0.5, minTrackingConfidence:0.5 });
+  try{ landmarker = await PoseLandmarker.createFromOptions(vision, opts('GPU')); }
+  catch(e){ landmarker = await PoseLandmarker.createFromOptions(vision, opts('CPU')); }
+  drawer = new DrawingUtils(ctx);
+}
+$('btnCam').onclick=async()=>{
+  try{
+    $('btnCam').disabled=true;
+    if(!landmarker) await loadModel();
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:cfg.facing,width:{ideal:1280},height:{ideal:720}},audio:false});
+    video.srcObject=stream; await video.play();
+    cv.width=video.videoWidth; cv.height=video.videoHeight;
+    $('btnRec').disabled=false; setStatus('الكاميرا شغالة');
+    if(!running){ running=true; loop(); }
+  }catch(e){ setStatus('مشكلة: '+e.message); }
+  finally{ $('btnCam').disabled=false; }
+};
+
+// ---------- recording ----------
+let recording=false, session='', rebaRows=[], eventRows=[], allReba=[], allEvents=[];
+let wakeLock=null;
+const pad=n=>String(n).padStart(2,'0');
+const dStr=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;};
+const tStr=t=>{const d=new Date(t);return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;};
+
+function addEvent(s, type, t, dur, note){
+  const row=[session,cfg.line,s.name,type,dStr(t),tStr(t),dur??'',note||''];
+  eventRows.push(row); allEvents.push(row);
+  const div=document.createElement('div');
+  div.textContent=`${tStr(t)} · ${s.name} · ${type}${dur!=null&&dur!==''?' · غاب '+dur+' ثانية':''}`;
+  $('log').prepend(div);
+}
+
+$('btnRec').onclick=async()=>{
+  if(!recording){
+    if(!stations.length){ setStatus('ارسم محطة واحدة على الأقل'); return; }
+    const now=Date.now(); const d=new Date(now);
+    session=`S-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+    stations.forEach(s=>{ newRuntime(s); s.lastSeen=now; addEvent(s,'بداية التسجيل',now,'',''); });
+    recording=true; $('btnRec').textContent='إيقاف التسجيل'; $('btnRec').classList.add('danger');
+    try{ wakeLock = await navigator.wakeLock?.request('screen'); }catch(e){}
+    setStatus('بيسجّل · الجلسة '+session);
+  }else{
+    const now=Date.now();
+    stations.forEach(s=>{
+      if(s.absent) addEvent(s,'نهاية التسجيل والعامل غايب',now,Math.round((now-s.leftAt)/1000),'');
+      else addEvent(s,'نهاية التسجيل',now,'','');
+    });
+    recording=false; $('btnRec').textContent='بدء التسجيل'; $('btnRec').classList.remove('danger');
+    try{ wakeLock?.release(); }catch(e){}
+    await flush(); setStatus('اتوقف التسجيل');
+  }
+};
+
+// per-second aggregation
+setInterval(()=>{
+  if(!recording) return;
+  const now=Date.now();
+  stations.forEach(s=>{
+    if(!s.frameScores.length) return;
+    const arr=s.frameScores.sort((a,b)=>a.score-b.score);
+    const m=arr[Math.floor(arr.length/2)]; s.frameScores=[];
+    s.secPresent++; s.sumScore+=m.score; if(m.score>=8) s.secHigh++;
+    const row=[session,cfg.line,s.name,dStr(now),tStr(now),m.score,risk(m.score).t,m.trunk,m.neck,m.legs,m.ua,m.la,m.wr,m.count];
+    rebaRows.push(row); allReba.push(row);
+  });
+  renderStations();
+},1000);
+
+// send to Google Sheet every 10s
+async function flush(){
+  if(!cfg.url || (!rebaRows.length && !eventRows.length)) return;
+  const body=JSON.stringify({reba:rebaRows,events:eventRows});
+  const r=rebaRows.length, e=eventRows.length;
+  try{
+    await fetch(cfg.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body});
+    rebaRows.splice(0,r); eventRows.splice(0,e);
+    if(recording) setStatus('بيسجّل · آخر إرسال '+tStr(Date.now()));
+  }catch(err){ setStatus('مفيش نت · البيانات محفوظة وهتتبعت تاني'); }
+}
+setInterval(flush,10000);
+
+// ---------- main loop ----------
+let lastT=0;
+function inRect(p,r){ return p.x>=r.x1&&p.x<=r.x2&&p.y>=r.y1&&p.y<=r.y2; }
+function loop(){
+  requestAnimationFrame(loop);
+  if(!landmarker||video.readyState<2) return;
+  const t=performance.now(); if(t-lastT<90) return; lastT=t;
+  const res=landmarker.detectForVideo(video,t);
+  ctx.drawImage(video,0,0,cv.width,cv.height);
+  const now=Date.now();
+  const people=[];
+  (res.landmarks||[]).forEach((lm,i)=>{
+    const w=res.worldLandmarks[i]; if(!w) return;
+    const hv=(lm[23].visibility+lm[24].visibility)/2;
+    const pos = hv>0.4 ? {x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2} : {x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2};
+    const reba=computeREBA(w);
+    people.push({lm,pos,reba});
+    const col=riskHex(reba.score);
+    drawer.drawConnectors(lm,PoseLandmarker.POSE_CONNECTIONS,{color:col,lineWidth:4});
+    drawer.drawLandmarks(lm,{color:'#ffffff',fillColor:col,radius:3});
+    const hx=lm[0].x*cv.width, hy=Math.max(20,lm[0].y*cv.height-30);
+    ctx.font='bold 22px Cairo, sans-serif'; ctx.textAlign='center';
+    ctx.fillStyle=col; ctx.fillRect(hx-46,hy-22,92,30);
+    ctx.fillStyle='#fff'; ctx.fillText('REBA '+reba.score,hx,hy);
+  });
+
+  stations.forEach(s=>{
+    const r=s.r;
+    const inside=people.filter(p=>inRect(p.pos,r));
+    let chosen=null;
+    if(inside.length){
+      const cx=(r.x1+r.x2)/2, cy=(r.y1+r.y2)/2;
+      chosen=inside.sort((a,b)=>Math.hypot(a.pos.x-cx,a.pos.y-cy)-Math.hypot(b.pos.x-cx,b.pos.y-cy))[0];
+      s.cur=chosen.reba; s.present=true; s.lastSeen=now;
+      if(recording){
+        s.frameScores.push({...chosen.reba,count:people.length});
+        if(s.absent){ s.absent=false; addEvent(s,'رجوع',now,Math.round((now-s.leftAt)/1000),''); }
+      }
+    }else{
+      s.present=false;
+      if(recording && !s.absent && now-s.lastSeen>=cfg.abs*1000){
+        s.absent=true; s.leftAt=s.lastSeen; s.cur=null;
+        addEvent(s,'خروج من المحطة',s.lastSeen,'',`مسجّل بعد ${cfg.abs} ثانية غياب`);
+      }
+    }
+    // draw station box
+    const x=r.x1*cv.width,y=r.y1*cv.height,w=(r.x2-r.x1)*cv.width,h=(r.y2-r.y1)*cv.height;
+    const col = s.absent?'#c62a3a': (s.present&&s.cur? riskHex(s.cur.score):'#0f7a5c');
+    ctx.lineWidth=4; ctx.strokeStyle=col; ctx.setLineDash(s.present?[]:[12,8]); ctx.strokeRect(x,y,w,h); ctx.setLineDash([]);
+    ctx.font='bold 20px Cairo, sans-serif'; ctx.textAlign='right';
+    const label=s.name+(s.absent?' · غايب':'');
+    const tw=ctx.measureText(label).width+16;
+    ctx.fillStyle=col; ctx.fillRect(x+w-tw,y,tw,28);
+    ctx.fillStyle='#fff'; ctx.fillText(label,x+w-8,y+21);
+  });
+
+  if(drawMode&&dragStart&&dragNow){
+    ctx.strokeStyle='#0f7a5c'; ctx.lineWidth=3; ctx.setLineDash([8,6]);
+    ctx.strokeRect(dragStart.x*cv.width,dragStart.y*cv.height,(dragNow.x-dragStart.x)*cv.width,(dragNow.y-dragStart.y)*cv.height);
+    ctx.setLineDash([]);
+  }
+}
+
+// ---------- Excel ----------
+$('btnXlsx').onclick=()=>{
+  const wb=XLSX.utils.book_new();
+  const h1=['الجلسة','الخط','المحطة','التاريخ','الوقت','درجة REBA','مستوى الخطر','الجذع','الرقبة','الرجلين','الذراع العلوي','الساعد','الرسغ','عدد الأشخاص في الكادر'];
+  const h2=['الجلسة','الخط','المحطة','الحدث','التاريخ','الوقت','مدة الغياب (ثانية)','ملاحظة'];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h1,...allReba]),'REBA');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h2,...allEvents]),'الخروج والرجوع');
+  XLSX.writeFile(wb,`REBA_${session||'live'}.xlsx`);
+};
+
+renderStations();
+setStatus(cfg.url?'جاهز':'جاهز · حط رابط Apps Script في الإعدادات');
+</script>
+</body>
+</html>
