@@ -2,138 +2,225 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f7f5">
 <title>REBA Live</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   :root{
-    --bg:#f3f6f4; --card:#ffffff; --ink:#1d2a26; --muted:#6b7b75; --line:#dfe7e3;
-    --brand:#0f7a5c; --brand2:#e6f4ee;
-    --r1:#2e9e5b; --r2:#8bbf3a; --r3:#e0a21b; --r4:#e2612b; --r5:#c62a3a;
+    --bg:#f4f7f5; --card:#ffffff; --ink:#18302a; --muted:#6c7f78; --line:#e1e9e5;
+    --brand:#0e7c66; --brand-2:#e3f3ee; --soft:#f6f9f8;
+    --r1:#2e9e5b; --r2:#8bbf3a; --r3:#e5a51c; --r4:#e2612b; --r5:#c62a3a;
+    --shadow:0 6px 20px rgba(20,60,50,.08);
   }
-  *{box-sizing:border-box}
-  body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
-  header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-  header h1{margin:0;font-size:18px;font-weight:800;color:var(--brand)}
-  #status{font-size:12px;color:var(--muted)}
-  main{max-width:1200px;margin:0 auto;padding:10px;display:grid;gap:10px;grid-template-columns:1fr}
-  @media(min-width:900px){main{grid-template-columns:1.6fr 1fr}}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
-  .stage{position:relative;background:#e9eeec;border-radius:12px;overflow:hidden;min-height:200px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',system-ui,sans-serif}
+  .hidden{display:none!important}
+
+  .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(244,247,245,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800;color:var(--brand)}
+  .logo{width:32px;height:32px;border-radius:10px;background:var(--brand);display:grid;place-items:center}
+  .logo svg{width:20px;height:20px}
+  .pill{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:30px;padding:5px 12px;color:var(--muted);max-width:62vw;white-space:nowrap;overflow:hidden}
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:#b8c4bf;flex:none}
+  .pill.live .dot{background:var(--r1)}
+  .pill.rec .dot{background:var(--r5);animation:pulse 1.2s infinite}
+  .pill.warn .dot{background:var(--r3)}
+  #timer{font-weight:800;color:var(--r5);font-variant-numeric:tabular-nums}
+  @keyframes pulse{50%{opacity:.25}}
+
+  .wrap{max-width:1280px;margin:0 auto;padding:12px;display:grid;gap:12px}
+  @media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.5fr) minmax(360px,1fr);align-items:start}.panel{position:sticky;top:66px}}
+
+  .stage{position:relative;border-radius:20px;overflow:hidden;background:#dfe8e4;box-shadow:var(--shadow);min-height:58vh}
+  .stage.on{min-height:0;background:#000}
   video{display:none}
-  canvas#view{width:100%;display:block}
-  canvas#view.drawing{touch-action:none;cursor:crosshair;outline:3px dashed var(--brand)}
-  .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  button{font-family:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer}
-  button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
-  button.danger{background:#fff1f2;color:var(--r5);border-color:#f5c2c7}
-  button.on{background:var(--brand2);border-color:var(--brand);color:var(--brand)}
-  button:disabled{opacity:.5}
-  h2{font-size:15px;margin:2px 0 8px}
-  label{font-size:13px;color:var(--muted);display:block;margin-top:6px}
-  input,select{font-family:inherit;font-size:14px;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
-  .stations{display:grid;gap:8px}
-  .st{border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
-  .score{width:54px;height:54px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#fff;background:#b7c3bf}
-  .st .name input{font-weight:700;padding:4px 6px}
-  .st .meta{font-size:12px;color:var(--muted);margin-top:3px}
-  .badge{font-size:12px;padding:2px 8px;border-radius:20px;display:inline-block}
-  .in{background:#e7f6ec;color:var(--r1)}
-  .out{background:#fdecee;color:var(--r5)}
-  .log{max-height:260px;overflow:auto;font-size:13px}
-  .log div{padding:5px 2px;border-bottom:1px solid var(--line)}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .hint{font-size:12px;color:var(--muted)}
+  canvas#view{display:block;width:100%;height:auto}
+  .stage:not(.on) canvas{display:none}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--muted)}
+  .empty svg{width:58px;height:58px;color:var(--brand);opacity:.8}
+  .stage.on .empty{display:none}
+  .loading{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(244,247,245,.9);font-weight:700;color:var(--ink)}
+  .spin{width:36px;height:36px;border:4px solid var(--brand-2);border-top-color:var(--brand);border-radius:50%;animation:sp .9s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--brand);color:#fff;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:700;z-index:3}
+  .chips{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:3}
+  .chip{background:rgba(255,255,255,.94);border-radius:20px;padding:3px 11px;font-size:12.5px;font-weight:700;color:var(--ink);box-shadow:var(--shadow)}
+  canvas.drawing{touch-action:none;cursor:crosshair}
+
+  .toolbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.95);border-radius:40px;padding:6px 10px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:4}
+  .stage:not(.on) .toolbar{display:none}
+  .tb{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:1px;font:700 10.5px 'Cairo',sans-serif;color:var(--ink);padding:4px 8px;border-radius:14px;cursor:pointer}
+  .tb svg{width:22px;height:22px}
+  .tb.on{background:var(--brand-2);color:var(--brand)}
+  .rec{width:58px;height:58px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 3px var(--r5);background:var(--r5);margin:0 8px;cursor:pointer;display:grid;place-items:center;flex:none}
+  .rec i{width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+  .rec.on i{border-radius:4px}
+  .rec:disabled{opacity:.4}
+  .stage:fullscreen{display:flex;align-items:center;justify-content:center;border-radius:0}
+  .stage:fullscreen canvas{width:auto;max-width:100%;max-height:100vh}
+
+  .panel{background:var(--card);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+  .tabs{display:flex;padding:5px;gap:4px;background:#eef3f1;margin:10px;border-radius:14px}
+  .tabs button{flex:1;border:0;background:transparent;font:700 14px 'Cairo',sans-serif;color:var(--muted);padding:8px;border-radius:10px;cursor:pointer}
+  .tabs button.on{background:#fff;color:var(--brand);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+  .tabs b{background:var(--r5);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-right:4px}
+  .tab{display:none;padding:0 12px 14px}
+  .tab.on{display:block}
+
+  .st{border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;background:#fff}
+  .st-top{display:grid;grid-template-columns:78px 1fr 50px;gap:10px;align-items:center}
+  .ring{position:relative;width:78px;height:78px}
+  .ring svg{width:78px;height:78px;transform:rotate(-90deg)}
+  .ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+  .ring b{font-size:27px;font-weight:800}
+  .ring small{font-size:11px;font-weight:700}
+  .st-name{border:0;border-bottom:2px solid transparent;font:800 16px 'Cairo',sans-serif;color:var(--ink);padding:0;width:100%;background:transparent}
+  .st-name:focus{outline:none;border-bottom-color:var(--brand)}
+  .badges{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 6px}
+  .badge{font-size:11.5px;font-weight:700;padding:1px 9px;border-radius:20px;background:#eef3f1;color:var(--muted)}
+  .badge.in{background:#e5f5ea;color:var(--r1)}
+  .badge.out{background:#fde9eb;color:var(--r5)}
+  .badge.cal{background:#fff4dc;color:#a06a00}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .stats div{background:var(--soft);border-radius:10px;padding:3px 2px;text-align:center}
+  .stats b{display:block;font-size:14px;font-weight:800}
+  .stats span{font-size:10.5px;color:var(--muted)}
+  .body{width:50px;height:76px}
+  .spark{width:100%;height:46px;margin-top:8px;display:block}
+  .angles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .angles span{font-size:11.5px;font-weight:600;background:var(--soft);border-radius:8px;padding:2px 8px}
+  .st-ctrl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px}
+  .st-btns{display:flex;gap:6px;margin-top:6px}
+  .st-btns .btn{flex:1}
+  select,input.f{font:600 13px 'Cairo',sans-serif;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff;color:var(--ink);width:100%}
+  .btn{font:700 13px 'Cairo',sans-serif;border:1px solid var(--line);border-radius:10px;padding:7px 12px;background:#fff;color:var(--ink);cursor:pointer}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.lg{font-size:16px;padding:12px 28px;border-radius:14px}
+  .btn.danger{color:var(--r5);border-color:#f3c9cd;background:#fff6f7}
+  .empty-st{text-align:center;color:var(--muted);padding:26px 10px;font-size:14px;font-weight:600}
+
+  .log-item{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+  .log-item i{width:10px;height:10px;border-radius:50%}
+  .log-item small{color:var(--muted);font-variant-numeric:tabular-nums}
+
+  .form label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-top:10px}
+  .form label .f,.form label select{margin-top:4px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(30px);background:var(--ink);color:#fff;padding:9px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:.25s;z-index:50;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%)}
 </style>
 </head>
 <body>
-<header>
-  <h1>REBA Live</h1>
-  <span id="status">جاري التحميل...</span>
+<header class="top">
+  <div class="brand">
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="4.5" r="2.2"/><path d="M12 7.5v7M12 9.5l-4.5 3M12 9.5l4.5 3M12 14.5l-3 6M12 14.5l3 6"/></svg></span>
+    REBA Live
+  </div>
+  <div class="pill" id="pill"><i class="dot"></i><span id="status">جاهز</span><span id="timer"></span></div>
 </header>
 
-<main>
-  <section class="card">
-    <div class="stage"><video id="video" playsinline muted></video><canvas id="view"></canvas></div>
-    <div class="row">
-      <button id="btnCam" class="primary">تشغيل الكاميرا</button>
-      <button id="btnDraw">رسم محطة</button>
-      <button id="btnRec" disabled>بدء التسجيل</button>
-      <button id="btnXlsx">تحميل Excel</button>
+<main class="wrap">
+  <section>
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="view"></canvas>
+      <div class="empty" id="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <button class="btn primary lg" id="btnStart">تشغيل الكاميرا</button>
+      </div>
+      <div class="loading hidden" id="loading"><div class="spin"></div><span id="loadTxt">جاري التحميل</span></div>
+      <div class="hint hidden" id="drawHint">اسحب لرسم المحطة</div>
+      <div class="chips"><span class="chip hidden" id="chipPeople"></span></div>
+      <div class="toolbar">
+        <button class="tb" id="btnDraw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="4 3"/><path d="M12 8v8M8 12h8"/></svg><span>محطة</span></button>
+        <button class="tb" id="btnFlip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11a5 5 0 0 1 5 5v1M20 17H9a5 5 0 0 1-5-5v-1"/><path d="M7 4L4 7l3 3M17 20l3-3-3-3"/></svg><span>تبديل</span></button>
+        <button class="rec" id="btnRec" disabled><i></i></button>
+        <button class="tb" id="btnFull"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>تكبير</span></button>
+        <button class="tb" id="btnXlsx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Excel</span></button>
+      </div>
     </div>
   </section>
 
-  <section style="display:grid;gap:10px;align-content:start">
-    <div class="card">
-      <h2>المحطات</h2>
-      <div id="stations" class="stations"></div>
-    </div>
-    <div class="card">
-      <h2>سجل الخروج والرجوع</h2>
-      <div id="log" class="log"></div>
-    </div>
-    <div class="card">
-      <h2>الإعدادات</h2>
-      <div class="grid2">
-        <div><label>اسم الخط</label><input id="cfgLine" placeholder="مثال: مصنع C - الخط الرئيسي"></div>
-        <div><label>ثواني الغياب</label><input id="cfgAbs" type="number" min="5" value="20"></div>
-        <div><label>الكاميرا</label>
-          <select id="cfgFacing"><option value="environment">الخلفية</option><option value="user">الأمامية</option></select></div>
-        <div><label>دقة التحليل</label>
-          <select id="cfgModel"><option value="full">دقيق</option><option value="lite">سريع</option></select></div>
+  <section class="panel">
+    <nav class="tabs">
+      <button data-tab="st" class="on">المحطات</button>
+      <button data-tab="log">السجل<b id="logCount" class="hidden"></b></button>
+      <button data-tab="set">الإعدادات</button>
+    </nav>
+    <div class="tab on" id="tab-st"><div id="stations"></div></div>
+    <div class="tab" id="tab-log"><div id="log"></div></div>
+    <div class="tab form" id="tab-set">
+      <label>اسم الخط<input class="f" id="cfgLine" placeholder="مصنع C - الخط الرئيسي"></label>
+      <div class="g2">
+        <label>ثواني الغياب<input class="f" id="cfgAbs" type="number" min="5"></label>
+        <label>الكاميرا<select id="cfgFacing"><option value="environment">الخلفية</option><option value="user">الأمامية</option></select></label>
+        <label>دقة قراءة الجسم<select id="cfgModel"><option value="lite">سريعة</option><option value="full">دقيقة</option><option value="heavy">أعلى دقة (أبطأ)</option></select></label>
+        <label>التأكد إن ده إنسان<select id="cfgVerify"><option value="1">شغال</option><option value="0">مقفول</option></select></label>
       </div>
-      <label>رابط Apps Script</label>
-      <input id="cfgUrl" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec">
-      <div class="row"><button id="btnSave">حفظ الإعدادات</button><button id="btnClear" class="danger">مسح كل المحطات</button></div>
+      <label>رابط Apps Script<input class="f" id="cfgUrl" dir="ltr"></label>
+      <div class="row">
+        <button class="btn primary" id="btnSave">حفظ</button>
+        <button class="btn" id="btnXlsx2">تحميل Excel</button>
+        <button class="btn danger" id="btnClear">مسح كل المحطات</button>
+      </div>
     </div>
   </section>
 </main>
+<div class="toast" id="toast"></div>
 
 <script type="module">
-import { PoseLandmarker, FilesetResolver, DrawingUtils } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+import { PoseLandmarker, ObjectDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
 const $ = id => document.getElementById(id);
-const video = $('video'), cv = $('view'), ctx = cv.getContext('2d');
+const video=$('video'), cv=$('view'), ctx=cv.getContext('2d'), stage=$('stage');
+const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-  full: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+  full: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+  heavy:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task"
 };
+const DET_MODEL = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite";
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbx3-1XoE-RX8bDSvdZUoSCjzKp2izy_0w7ZSV2OsWHH7HzaYTzkc93nXFH0c38CZRK65Q/exec';
+const WIN = 3; // seconds per recorded row
 
 // ---------- storage ----------
 const store = {
-  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 };
-const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbx3-1XoE-RX8bDSvdZUoSCjzKp2izy_0w7ZSV2OsWHH7HzaYTzkc93nXFH0c38CZRK65Q/exec';
-let cfg = store.get('reba_cfg', { line:'', abs:20, facing:'environment', model:'lite', url:DEFAULT_URL });
+let cfg = Object.assign({line:'',abs:20,facing:'environment',model:'full',url:DEFAULT_URL,verify:true}, store.get('reba_cfg',{}));
 if(!cfg.url) cfg.url = DEFAULT_URL;
-if(!cfg.v2){ cfg.model='full'; cfg.v2=true; store.set('reba_cfg',cfg); }
-let stations = store.get('reba_stations', []);
-$('cfgLine').value = cfg.line; $('cfgAbs').value = cfg.abs; $('cfgFacing').value = cfg.facing;
-$('cfgModel').value = cfg.model; $('cfgUrl').value = cfg.url;
+if(!cfg.v3){ cfg.model='full'; cfg.verify=true; cfg.v3=true; store.set('reba_cfg',cfg); }
+let stations = store.get('reba_stations',[]).map(s=>({load:0,coupling:0,mode:'auto',cal:null,...s}));
+function saveStations(){ store.set('reba_stations', stations.map(s=>({id:s.id,name:s.name,r:s.r,load:s.load,coupling:s.coupling,mode:s.mode,cal:s.cal}))); }
+function fillSettings(){
+  $('cfgLine').value=cfg.line; $('cfgAbs').value=cfg.abs; $('cfgFacing').value=cfg.facing;
+  $('cfgModel').value=cfg.model; $('cfgVerify').value=cfg.verify?'1':'0'; $('cfgUrl').value=cfg.url;
+}
+fillSettings();
 
 // ---------- REBA tables ----------
-const TA = [
+const TA=[
  [[1,2,3,4],[1,2,3,4],[3,3,5,6]],
  [[2,3,4,5],[3,4,5,6],[4,5,6,7]],
  [[2,4,5,6],[4,5,6,7],[5,6,7,8]],
  [[3,5,6,7],[5,6,7,8],[6,7,8,9]],
  [[4,6,7,8],[6,7,8,9],[7,8,9,9]]];
-const TB = [
- [[1,2,2],[1,2,3]],
- [[1,2,3],[2,3,4]],
- [[3,4,5],[4,5,5]],
- [[4,5,5],[5,6,7]],
- [[6,7,8],[7,8,8]],
- [[7,8,8],[8,9,9]]];
-const TC = [
+const TB=[
+ [[1,2,2],[1,2,3]],[[1,2,3],[2,3,4]],[[3,4,5],[4,5,5]],
+ [[4,5,5],[5,6,7]],[[6,7,8],[7,8,8]],[[7,8,8],[8,9,9]]];
+const TC=[
  [1,1,1,2,3,3,4,5,6,7,7,7],[1,2,2,3,4,4,5,6,6,7,7,8],[2,3,3,3,4,5,6,7,7,8,8,8],
  [3,4,4,4,5,6,7,8,8,9,9,9],[4,4,4,5,6,7,8,8,9,9,9,9],[6,6,6,7,8,8,9,9,10,10,10,10],
  [7,7,7,8,9,9,9,10,10,11,11,11],[8,8,8,9,10,10,10,10,10,11,11,11],[9,9,9,10,10,10,11,11,11,12,12,12],
  [10,10,10,11,11,11,11,12,12,12,12,12],[11,11,11,11,12,12,12,12,12,12,12,12],[12,12,12,12,12,12,12,12,12,12,12,12]];
 
-const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+// ---------- math ----------
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
 const len=v=>Math.hypot(v.x,v.y,v.z)||1e-9;
@@ -141,312 +228,547 @@ const norm=v=>{const l=len(v);return {x:v.x/l,y:v.y/l,z:v.z/l};};
 const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const ang=(a,b)=>Math.acos(clamp(dot(a,b)/(len(a)*len(b)),-1,1))*180/Math.PI;
 const flat=v=>({x:v.x,y:0,z:v.z});
+const deg=r=>r*180/Math.PI;
+const median=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
 
+// One Euro filter: smooths jitter while following real movement quickly
+class LowPass{ constructor(){this.y=null;} f(x,a){ this.y=(this.y==null)?x:a*x+(1-a)*this.y; return this.y; } }
+class OneEuro{
+  constructor(minCut,beta){ this.minCut=minCut; this.beta=beta; this.x=new LowPass(); this.dx=new LowPass(); this.t=null; }
+  a(cut,dt){ const tau=1/(2*Math.PI*cut); return 1/(1+tau/dt); }
+  f(v,t){
+    if(this.t==null){ this.t=t; this.dx.f(0,1); return this.x.f(v,1); }
+    const dt=Math.max(0.001,(t-this.t)/1000); this.t=t;
+    const d=(v-this.x.y)/dt; const ed=this.dx.f(d,this.a(1,dt));
+    return this.x.f(v,this.a(this.minCut+this.beta*Math.abs(ed),dt));
+  }
+}
+const makeFilters=(minCut,beta)=>Array.from({length:99},()=>new OneEuro(minCut,beta));
+const filterPts=(F,pts,t)=>pts.map((p,i)=>({x:F[i*3].f(p.x,t),y:F[i*3+1].f(p.y,t),z:F[i*3+2].f(p.z,t),visibility:p.visibility}));
+
+// ---------- risk helpers ----------
 function risk(s){
-  if(s<=1) return {t:'مهمل', c:'var(--r1)'};
-  if(s<=3) return {t:'منخفض', c:'var(--r2)'};
-  if(s<=7) return {t:'متوسط', c:'var(--r3)'};
-  if(s<=10) return {t:'عالي', c:'var(--r4)'};
-  return {t:'عالي جدًا', c:'var(--r5)'};
+  if(s<=1) return {t:'مهمل',c:'var(--r1)'};
+  if(s<=3) return {t:'منخفض',c:'var(--r2)'};
+  if(s<=7) return {t:'متوسط',c:'var(--r3)'};
+  if(s<=10) return {t:'عالي',c:'var(--r4)'};
+  return {t:'عالي جدًا',c:'var(--r5)'};
 }
-function riskHex(s){ return s<=1?'#2e9e5b':s<=3?'#8bbf3a':s<=7?'#e0a21b':s<=10?'#e2612b':'#c62a3a'; }
+const riskHex=s=>s<=1?'#2e9e5b':s<=3?'#8bbf3a':s<=7?'#e5a51c':s<=10?'#e2612b':'#c62a3a';
+function partColor(sc,max){
+  if(sc==null) return '#cfd8d4';
+  const r=(sc-1)/(max-1);
+  return r<=0?'#2e9e5b':r<=0.34?'#8bbf3a':r<=0.67?'#e5a51c':'#c62a3a';
+}
+const LOADS=['أقل من 5 كجم','من 5 لـ 10 كجم','أكتر من 10 كجم'];
+const COUPS=['مسكة كويسة','مسكة مقبولة','مسكة صعبة'];
 
-// world landmarks: meters, y points down; v = visibility per landmark
-function computeREBA(w, v){
-  const seen = i => (v[i]||0) >= 0.5;
-  const sh = mid(w[11],w[12]), hp = mid(w[23],w[24]), ear = mid(w[7],w[8]);
-  const trunk = sub(sh,hp), up = {x:0,y:-1,z:0};
-  const hipLine = norm(sub(w[24],w[23])), shLine = norm(sub(w[12],w[11]));
-  // trunk
-  const tf = ang(trunk, up);
-  let trunkS = tf<5?1:tf<20?2:tf<60?3:4;
-  const side = Math.abs(Math.asin(clamp(dot(norm(trunk),hipLine),-1,1))*180/Math.PI);
-  const twist = ang(flat(shLine), flat(hipLine));
-  if(side>10 || twist>20) trunkS++;
-  trunkS = clamp(trunkS,1,5);
+// ---------- posture analysis (world landmarks: meters, y down) ----------
+function analyze(w, v, s){
+  const seen=i=>(v[i]??0)>=0.5;
+  const up={x:0,y:-1,z:0}, down={x:0,y:1,z:0};
+  const sh=mid(w[11],w[12]), hp=mid(w[23],w[24]);
+  const t=norm(sub(sh,hp));
+  const shL=norm(sub(w[12],w[11])), hpL=norm(sub(w[24],w[23]));
+  let f=flat(sub(w[0],sh));
+  if(Math.hypot(f.x,f.z)<0.02){ const sl=flat(shL); f={x:-sl.z,y:0,z:sl.x}; }
+  f=norm(f);
+
+  // trunk: signed flexion (+ forward / - backward)
+  const trunkRaw=deg(Math.atan2(dot(t,f),dot(t,up)));
+  const trunk=trunkRaw-(s.cal?s.cal.trunk:0);
+  let trunkS = trunk>=0 ? (trunk<5?1:trunk<20?2:trunk<60?3:4) : (trunk>-5?1:trunk>=-20?2:3);
+  const side=Math.abs(deg(Math.asin(clamp(dot(t,hpL),-1,1))));
+  let tw=ang(flat(shL),flat(hpL)); tw=Math.min(tw,180-tw);
+  if(side>12||tw>20) trunkS++;
+  trunkS=clamp(trunkS,1,5);
+
   // neck
-  const nf = ang(sub(ear,sh), trunk);
-  let neckS = 1;
-  if(seen(7)||seen(8)){
-    neckS = nf>20?2:1;
-    if(seen(7)&&seen(8) && ang(sub(w[8],w[7]), sub(w[12],w[11]))>20) neckS++;
+  let neckRaw=0, neck=null, neckS=1;
+  const eL=seen(7), eR=seen(8);
+  if(eL||eR){
+    const ear=eL&&eR?mid(w[7],w[8]):(eL?w[7]:w[8]);
+    const n=norm(sub(ear,sh));
+    neckRaw=ang(n,t)*((dot(n,f)-dot(t,f))>=0?1:-1);
+    neck=neckRaw-(s.cal?s.cal.neck:0);
+    neckS=(neck>20||neck<-10)?2:1;
+    if(eL&&eR && ang(sub(w[8],w[7]),sub(w[12],w[11]))>20) neckS++;
   }
-  neckS = clamp(neckS,1,3);
-  // legs: seated or hidden legs = 1
-  const kneesSeen = seen(25)||seen(26);
-  const downV = {x:0,y:1,z:0};
-  const thighL = ang(sub(w[25],w[23]), downV), thighR = ang(sub(w[26],w[24]), downV);
-  const seated = kneesSeen && Math.min(thighL,thighR) > 50;
-  let legS = 1;
-  if(kneesSeen && !seated && (seen(27)||seen(28))){
-    const kL = 180-ang(sub(w[23],w[25]), sub(w[27],w[25]));
-    const kR = 180-ang(sub(w[24],w[26]), sub(w[28],w[26]));
-    const kf = Math.max(kL,kR);
-    legS = (seen(27)&&seen(28)&&Math.abs(w[27].y-w[28].y)>0.12) ? 2 : 1;
-    if(kf>60) legS+=2; else if(kf>30) legS+=1;
-  }
-  legS = clamp(legS,1,4);
-  const A = TA[trunkS-1][neckS-1][legS-1];
-  // arms (worse side)
-  const down = sub(hp,sh);
-  let best = {B:1,uaS:1,laS:1,wrS:1};
-  [[11,13,15,19,-1],[12,14,16,20,1]].forEach(([s,e,wr,ix,sign])=>{
-    if(!seen(e)) return;
-    const ua = sub(w[e],w[s]);
-    const uf = ang(ua, down);
-    let uaS = uf<20?1:uf<45?2:uf<90?3:4;
-    const lat = Math.asin(clamp(dot(norm(ua),shLine),-1,1))*180/Math.PI*sign;
-    if(lat>30) uaS++;
-    uaS = clamp(uaS,1,6);
-    let laS = 1, wrS = 1;
-    if(seen(wr)){
-      const ef = 180-ang(sub(w[s],w[e]), sub(w[wr],w[e]));
-      laS = (ef>=60 && ef<=100)?1:2;
-      if(seen(ix)){ const wf = ang(sub(w[wr],w[e]), sub(w[ix],w[wr])); wrS = wf>15?2:1; }
+  neckS=clamp(neckS,1,3);
+
+  // legs
+  let seated=false, legS=1, knee=null;
+  const kL=seen(25), kR=seen(26);
+  if(s.mode==='sit') seated=true;
+  else if(kL||kR){
+    const th=[]; if(kL) th.push(ang(sub(w[25],w[23]),down)); if(kR) th.push(ang(sub(w[26],w[24]),down));
+    seated = s.mode==='stand' ? false : Math.min(...th)>45;
+    const kf=[];
+    if(kL&&seen(27)) kf.push(180-ang(sub(w[23],w[25]),sub(w[27],w[25])));
+    if(kR&&seen(28)) kf.push(180-ang(sub(w[24],w[26]),sub(w[28],w[26])));
+    if(kf.length) knee=Math.max(...kf);
+    if(!seated && knee!=null){
+      legS=(seen(27)&&seen(28)&&Math.abs(w[27].y-w[28].y)>0.10)?2:1;
+      if(knee>60) legS+=2; else if(knee>30) legS+=1;
     }
-    const B = TB[uaS-1][laS-1][wrS-1];
-    if(B>best.B) best = {B,uaS,laS,wrS};
+  }
+  legS=clamp(legS,1,4);
+
+  // arms (worse side)
+  const d={x:-t.x,y:-t.y,z:-t.z};
+  let best=null;
+  [[11,13,15,19,-1],[12,14,16,20,1]].forEach(([S,E,Wr,I,sg])=>{
+    if(!seen(E)) return;
+    const u=norm(sub(w[E],w[S]));
+    const mag=ang(u,d);
+    let uaS;
+    if(dot(u,f)<dot(d,f)-0.1 && mag>20) uaS=2;
+    else uaS=mag<20?1:mag<45?2:mag<90?3:4;
+    const lat=deg(Math.asin(clamp(dot(u,shL),-1,1)))*sg;
+    if(lat>30&&mag>30) uaS++;
+    uaS=clamp(uaS,1,6);
+    let laS=1, wrS=1, elbow=null;
+    if(seen(Wr)){
+      elbow=180-ang(sub(w[S],w[E]),sub(w[Wr],w[E]));
+      laS=(elbow>=60&&elbow<=100)?1:2;
+      if(seen(I)) wrS=ang(sub(w[Wr],w[E]),sub(w[I],w[Wr]))>15?2:1;
+    }
+    const B=TB[uaS-1][laS-1][wrS-1];
+    if(!best||B>best.B) best={B,uaS,laS,wrS,ua:mag,elbow};
   });
-  const C = TC[clamp(A,1,12)-1][clamp(best.B,1,12)-1];
-  return {score:C, trunk:trunkS, neck:neckS, legs:legS, ua:best.uaS, la:best.laS, wr:best.wrS, seated};
+  if(!best) best={B:1,uaS:1,laS:1,wrS:1,ua:null,elbow:null};
+
+  const A=TA[trunkS-1][neckS-1][legS-1]+(s.load||0);
+  const Bs=best.B+(s.coupling||0);
+  const score=TC[clamp(A,1,12)-1][clamp(Bs,1,12)-1];
+  const r=x=>x==null?null:Math.round(x);
+  return {score,trunk:trunkS,neck:neckS,legs:legS,ua:best.uaS,la:best.laS,wr:best.wrS,seated,
+    raw:{trunk:trunkRaw,neck:neckRaw},
+    ang:{trunk:r(trunk),neck:r(neck),ua:r(best.ua),elbow:r(best.elbow),knee:seated?null:r(knee)}};
 }
 
-// ---------- stations UI ----------
-let drawMode=false, dragStart=null, dragNow=null;
-function saveStations(){ store.set('reba_stations', stations.map(s=>({id:s.id,name:s.name,r:s.r}))); }
-function newRuntime(s){ Object.assign(s,{present:false,lastSeen:0,absent:false,leftAt:0,frameScores:[],cur:null,secPresent:0,secHigh:0,sumScore:0}); }
+// ---------- UI helpers ----------
+let toastT=0;
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),2600); }
+function setPill(state,text){ const p=$('pill'); p.className='pill'+(state?' '+state:''); $('status').textContent=text; }
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='tab-'+b.dataset.tab));
+  if(b.dataset.tab==='log'){ unread=0; updLogCount(); }
+});
+const pad=n=>String(n).padStart(2,'0');
+const dStr=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;};
+const tStr=t=>{const d=new Date(t);return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;};
+const mmss=ms=>{const s=Math.max(0,Math.round(ms/1000));return `${pad(Math.floor(s/60))}:${pad(s%60)}`;};
+
+// ---------- station runtime + cards ----------
+function newRuntime(s){
+  Object.assign(s,{present:false,streak:0,lastSeen:0,absent:false,leftAt:0,frameScores:[],cur:null,live:null,hist:[],
+    secPresent:0,secHigh:0,sumScore:0,maxScore:0,absCount:0,absTotal:0,fw:null,f2:null,calib:null});
+}
 stations.forEach(newRuntime);
+const cards=new Map();
+
+const BODY_SVG=`<svg class="body" viewBox="0 0 50 76" fill="none" stroke-linecap="round" stroke-width="5">
+  <circle class="p-neck" cx="25" cy="8" r="5.5" stroke-width="3"/>
+  <line class="p-neck" x1="25" y1="14" x2="25" y2="19"/>
+  <line class="p-trunk" x1="25" y1="19" x2="25" y2="44"/>
+  <line class="p-ua" x1="25" y1="22" x2="16" y2="34"/>
+  <line class="p-la" x1="16" y1="34" x2="12" y2="46"/>
+  <circle class="p-wr" cx="11" cy="49" r="2.6" stroke-width="3"/>
+  <line class="p-legs" x1="25" y1="44" x2="20" y2="58"/>
+  <line class="p-legs" x1="20" y1="58" x2="23" y2="72"/>
+</svg>`;
+
+function ensureCard(s){
+  if(cards.has(s.id)) return cards.get(s.id);
+  const el=document.createElement('div'); el.className='st';
+  el.innerHTML=`
+    <div class="st-top">
+      <div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32" stroke="#eef3f1" stroke-width="7" fill="none"/>
+        <circle class="arc" cx="39" cy="39" r="32" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201"/></svg>
+        <div class="num"><b class="sc">—</b><small class="rk"></small></div></div>
+      <div>
+        <input class="st-name">
+        <div class="badges"></div>
+        <div class="stats">
+          <div><b class="s-avg">—</b><span>المتوسط</span></div>
+          <div><b class="s-max">—</b><span>أعلى درجة</span></div>
+          <div><b class="s-hi">—</b><span>خطر عالي</span></div>
+          <div><b class="s-abs">0</b><span>مرات الغياب</span></div>
+        </div>
+      </div>
+      ${BODY_SVG}
+    </div>
+    <svg class="spark" viewBox="0 0 300 46" preserveAspectRatio="none">
+      <line x1="0" x2="300" y1="${46-8/12*42}" y2="${46-8/12*42}" stroke="#f3c9cd" stroke-dasharray="4 4"/>
+      <polygon class="sp-area" fill="#e3f3ee"/><polyline class="sp-line" fill="none" stroke="#0e7c66" stroke-width="2"/>
+    </svg>
+    <div class="angles"></div>
+    <div class="st-ctrl">
+      <select class="c-mode"><option value="auto">الوضع: تلقائي</option><option value="sit">الوضع: قاعد</option><option value="stand">الوضع: واقف</option></select>
+      <select class="c-load">${LOADS.map((x,i)=>`<option value="${i}">الحمل: ${x}</option>`).join('')}</select>
+      <select class="c-coup">${COUPS.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select>
+    </div>
+    <div class="st-btns"><button class="btn c-cal">معايرة الوضع المفرود</button><button class="btn danger c-del">حذف</button></div>`;
+  const q=c=>el.querySelector(c);
+  q('.st-name').value=s.name;
+  q('.st-name').onchange=e=>{ s.name=e.target.value.trim()||s.name; saveStations(); };
+  q('.c-mode').value=s.mode; q('.c-mode').onchange=e=>{ s.mode=e.target.value; saveStations(); };
+  q('.c-load').value=s.load; q('.c-load').onchange=e=>{ s.load=+e.target.value; saveStations(); };
+  q('.c-coup').value=s.coupling; q('.c-coup').onchange=e=>{ s.coupling=+e.target.value; saveStations(); };
+  q('.c-cal').onclick=()=>{ if(!camOn){ toast('شغّل الكاميرا الأول'); return; } s.calib={until:Date.now()+3000,tr:[],nk:[]}; toast('خلّي العامل مفرود ضهره وراسه 3 ثواني'); };
+  q('.c-del').onclick=()=>{ stations=stations.filter(x=>x.id!==s.id); saveStations(); renderStations(); };
+  cards.set(s.id,el);
+  return el;
+}
 
 function renderStations(){
-  const box = $('stations');
-  if(!stations.length){ box.innerHTML = '<div class="hint">اضغط "رسم محطة" وارسم مربع على مكان كل عامل.</div>'; return; }
-  box.innerHTML = stations.map(s=>{
-    const sc = s.cur?s.cur.score:'-';
-    const rk = s.cur?risk(s.cur.score):{t:'',c:'#b7c3bf'};
-    const avg = s.secPresent? (s.sumScore/s.secPresent).toFixed(1):'-';
-    const hi = s.secPresent? Math.round(s.secHigh*100/s.secPresent)+'%':'-';
-    const st = s.absent?'<span class="badge out">غايب</span>':(s.present?'<span class="badge in">موجود</span>':'<span class="badge">—</span>');
-    return `<div class="st" data-id="${s.id}">
-      <div class="score" style="background:${rk.c}">${sc}</div>
-      <div class="name"><input value="${s.name}" data-id="${s.id}">
-        <div class="meta">${st} ${rk.t?'· '+rk.t:''} · المتوسط ${avg} · وقت الخطر العالي ${hi}</div></div>
-      <button class="danger" data-del="${s.id}">حذف</button></div>`;
-  }).join('');
+  const box=$('stations');
+  for(const [id,el] of cards){ if(!stations.find(s=>s.id===id)){ el.remove(); cards.delete(id); } }
+  const em=box.querySelector('.empty-st');
+  if(!stations.length){ if(!em) box.innerHTML='<div class="empty-st">ارسم مربع حوالين مكان كل عامل من زرار محطة</div>'; return; }
+  if(em) em.remove();
+  stations.forEach(s=>{ const el=ensureCard(s); if(el.parentNode!==box) box.appendChild(el); updateCard(s); });
 }
-$('stations').addEventListener('change', e=>{
-  const id=e.target.dataset.id; if(!id) return;
-  const s=stations.find(x=>x.id==id); if(s){ s.name=e.target.value.trim()||s.name; saveStations(); }
-});
-$('stations').addEventListener('click', e=>{
-  const id=e.target.dataset.del; if(!id) return;
-  stations = stations.filter(x=>x.id!=id); saveStations(); renderStations();
-});
-$('btnClear').onclick=()=>{ stations=[]; saveStations(); renderStations(); };
 
-function normPt(ev){ const r=cv.getBoundingClientRect(); return {x:clamp((ev.clientX-r.left)/r.width,0,1), y:clamp((ev.clientY-r.top)/r.height,0,1)}; }
-$('btnDraw').onclick=()=>{ drawMode=!drawMode; $('btnDraw').classList.toggle('on',drawMode); cv.classList.toggle('drawing',drawMode); };
+function updateCard(s){
+  const el=cards.get(s.id); if(!el) return;
+  const q=c=>el.querySelector(c);
+  const now=Date.now();
+  const active=s.present&&s.cur;
+  const sc=active?s.cur.score:null;
+  q('.sc').textContent=sc??'—';
+  q('.sc').style.color=sc?riskHex(sc):'var(--muted)';
+  q('.rk').textContent=sc?risk(sc).t:'';
+  q('.rk').style.color=sc?riskHex(sc):'';
+  const arc=q('.arc'); arc.style.stroke=sc?riskHex(sc):'#cfd8d4'; arc.style.strokeDashoffset=sc?201*(1-sc/15):201;
+  let b='';
+  if(s.absent) b+=`<span class="badge out">غايب ${mmss(now-s.leftAt)}</span>`;
+  else if(s.present) b+='<span class="badge in">موجود</span>';
+  else b+='<span class="badge">مفيش حد</span>';
+  if(active) b+=`<span class="badge">${s.cur.seated?'قاعد':'واقف'}</span>`;
+  if(s.calib) b+='<span class="badge cal">بيعاير...</span>'; else if(s.cal) b+='<span class="badge cal">متعاير</span>';
+  q('.badges').innerHTML=b;
+  q('.s-avg').textContent=s.secPresent?(s.sumScore/s.secPresent).toFixed(1):'—';
+  q('.s-max').textContent=s.maxScore||'—';
+  q('.s-hi').textContent=s.secPresent?Math.round(s.secHigh*100/s.secPresent)+'%':'—';
+  q('.s-abs').textContent=s.absCount;
+  const c=active?s.cur:null;
+  const setP=(cls,sc,max)=>el.querySelectorAll('.'+cls).forEach(n=>n.style.stroke=partColor(sc,max));
+  setP('p-neck',c?.neck,3); setP('p-trunk',c?.trunk,5); setP('p-ua',c?.ua,6); setP('p-la',c?.la,2); setP('p-wr',c?.wr,3); setP('p-legs',c?.legs,4);
+  const h=s.hist, n=h.length;
+  if(n>1){
+    const pts=h.map((v,i)=>`${(i/(n-1))*300},${46-v/12*42}`).join(' ');
+    q('.sp-line').setAttribute('points',pts);
+    q('.sp-area').setAttribute('points',`0,46 ${pts} 300,46`);
+  }else{ q('.sp-line').setAttribute('points',''); q('.sp-area').setAttribute('points',''); }
+  const a=c?c.ang:null, g=x=>x==null?'—':x+'°';
+  q('.angles').innerHTML=a?`<span>الجذع ${g(a.trunk)}</span><span>الرقبة ${g(a.neck)}</span><span>الذراع ${g(a.ua)}</span><span>الكوع ${g(a.elbow)}</span><span>الركبة ${g(a.knee)}</span>`:'';
+}
+setInterval(()=>stations.forEach(updateCard),500);
+
+// ---------- drawing stations ----------
+let drawMode=false, dragStart=null, dragNow=null;
+function setDraw(on){ drawMode=on; $('btnDraw').classList.toggle('on',on); cv.classList.toggle('drawing',on); $('drawHint').classList.toggle('hidden',!on); }
+$('btnDraw').onclick=()=>setDraw(!drawMode);
+function normPt(e){ const r=cv.getBoundingClientRect(); return {x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)}; }
 cv.addEventListener('pointerdown',e=>{ if(!drawMode) return; dragStart=normPt(e); dragNow=dragStart; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove',e=>{ if(drawMode&&dragStart) dragNow=normPt(e); });
 cv.addEventListener('pointerup',e=>{
   if(!drawMode||!dragStart) return;
   const a=dragStart,b=normPt(e); dragStart=null;
   const r={x1:Math.min(a.x,b.x),y1:Math.min(a.y,b.y),x2:Math.max(a.x,b.x),y2:Math.max(a.y,b.y)};
-  if(r.x2-r.x1<0.04||r.y2-r.y1<0.04) return;
-  const s={id:Date.now(),name:'محطة '+(stations.length+1),r}; newRuntime(s);
-  stations.push(s); saveStations(); renderStations();
-  drawMode=false; $('btnDraw').classList.remove('on'); cv.classList.remove('drawing');
+  if(r.x2-r.x1<0.05||r.y2-r.y1<0.05) return;
+  const s={id:Date.now(),name:'محطة '+(stations.length+1),r,load:0,coupling:0,mode:'auto',cal:null};
+  newRuntime(s); if(recording) s.lastSeen=Date.now();
+  stations.push(s); saveStations(); renderStations(); setDraw(false);
 });
+$('btnClear').onclick=()=>{ if(recording){ toast('وقّف التسجيل الأول'); return; } stations=[]; saveStations(); renderStations(); };
 
 // ---------- settings ----------
-$('btnSave').onclick=()=>{
-  cfg={ line:$('cfgLine').value.trim(), abs:Math.max(5,+$('cfgAbs').value||20), facing:$('cfgFacing').value, model:$('cfgModel').value, url:$('cfgUrl').value.trim() };
-  store.set('reba_cfg',cfg); setStatus('تم حفظ الإعدادات');
+$('btnSave').onclick=async()=>{
+  const old=cfg.model;
+  Object.assign(cfg,{line:$('cfgLine').value.trim(),abs:Math.max(5,+$('cfgAbs').value||20),facing:$('cfgFacing').value,
+    model:$('cfgModel').value,verify:$('cfgVerify').value==='1',url:$('cfgUrl').value.trim()||DEFAULT_URL});
+  store.set('reba_cfg',cfg); toast('اتحفظت الإعدادات');
+  if(old!==cfg.model){ landmarker=null; if(camOn) await loadModels(); }
 };
-function setStatus(t){ $('status').textContent=t; }
 
-// ---------- model + camera ----------
-let landmarker=null, drawer=null, stream=null, running=false;
-async function loadModel(){
-  setStatus('جاري تحميل نموذج قراءة الجسم...');
-  const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-  const opts = d=>({ baseOptions:{modelAssetPath:MODELS[cfg.model], delegate:d}, runningMode:'VIDEO', numPoses:4,
-    minPoseDetectionConfidence:0.7, minPosePresenceConfidence:0.7, minTrackingConfidence:0.6 });
-  try{ landmarker = await PoseLandmarker.createFromOptions(vision, opts('GPU')); }
-  catch(e){ landmarker = await PoseLandmarker.createFromOptions(vision, opts('CPU')); }
-  drawer = new DrawingUtils(ctx);
+// ---------- models + camera ----------
+let vision=null, landmarker=null, detector=null, stream=null, camOn=false, looping=false;
+function showLoad(txt){ $('loading').classList.toggle('hidden',!txt); if(txt) $('loadTxt').textContent=txt; }
+async function loadModels(){
+  if(!vision){ showLoad('تجهيز المكتبة'); vision=await FilesetResolver.forVisionTasks(WASM); }
+  if(!landmarker){
+    showLoad('تحميل نموذج قراءة الجسم');
+    const o=d=>({baseOptions:{modelAssetPath:MODELS[cfg.model],delegate:d},runningMode:'VIDEO',numPoses:4,
+      minPoseDetectionConfidence:0.6,minPosePresenceConfidence:0.6,minTrackingConfidence:0.6});
+    try{ landmarker=await PoseLandmarker.createFromOptions(vision,o('GPU')); }
+    catch(e){ landmarker=await PoseLandmarker.createFromOptions(vision,o('CPU')); }
+  }
+  if(!detector){
+    showLoad('تحميل نموذج التعرف على الأشخاص');
+    const o=d=>({baseOptions:{modelAssetPath:DET_MODEL,delegate:d},runningMode:'VIDEO',scoreThreshold:0.4,maxResults:8,categoryAllowlist:['person']});
+    try{ detector=await ObjectDetector.createFromOptions(vision,o('GPU')); }
+    catch(e){ try{ detector=await ObjectDetector.createFromOptions(vision,o('CPU')); }catch(e2){ detector=null; toast('نموذج التعرف على الأشخاص ما اتحملش'); } }
+  }
+  showLoad(null);
 }
-$('btnCam').onclick=async()=>{
+async function startCam(){
   try{
-    $('btnCam').disabled=true;
-    if(!landmarker) await loadModel();
+    $('btnStart').disabled=true;
+    await loadModels();
+    showLoad('تشغيل الكاميرا');
     if(stream) stream.getTracks().forEach(t=>t.stop());
-    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:cfg.facing,width:{ideal:1280},height:{ideal:720}},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:cfg.facing,width:{ideal:1280},height:{ideal:720}},audio:false});
     video.srcObject=stream; await video.play();
     cv.width=video.videoWidth; cv.height=video.videoHeight;
-    $('btnRec').disabled=false; setStatus('الكاميرا شغالة');
-    if(!running){ running=true; loop(); }
-  }catch(e){ setStatus('مشكلة: '+e.message); }
-  finally{ $('btnCam').disabled=false; }
-};
+    camOn=true; stage.classList.add('on'); $('btnRec').disabled=false;
+    if(!recording) setPill('live','الكاميرا شغالة');
+    if(!looping){ looping=true; loop(); }
+  }catch(e){ toast('مشكلة في الكاميرا: '+e.message); }
+  finally{ showLoad(null); $('btnStart').disabled=false; }
+}
+$('btnStart').onclick=startCam;
+$('btnFlip').onclick=()=>{ cfg.facing=cfg.facing==='environment'?'user':'environment'; store.set('reba_cfg',cfg); fillSettings(); startCam(); };
+$('btnFull').onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else stage.requestFullscreen?.(); };
 
 // ---------- recording ----------
-let recording=false, session='', rebaRows=[], eventRows=[], allReba=[], allEvents=[];
-let wakeLock=null;
-const pad=n=>String(n).padStart(2,'0');
-const dStr=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;};
-const tStr=t=>{const d=new Date(t);return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;};
-
-function addEvent(s, type, t, dur, note){
+let recording=false, session='', recStart=0, rebaRows=[], eventRows=[], allReba=[], allEvents=[], unread=0, wakeLock=null;
+function updLogCount(){ const b=$('logCount'); b.textContent=unread; b.classList.toggle('hidden',!unread); }
+function addEvent(s,type,t,dur,note){
   const row=[session,cfg.line,s.name,type,dStr(t),tStr(t),dur??'',note||''];
   eventRows.push(row); allEvents.push(row);
-  const div=document.createElement('div');
-  div.textContent=`${tStr(t)} · ${s.name} · ${type}${dur!=null&&dur!==''?' · غاب '+dur+' ثانية':''}`;
+  const col=type.startsWith('خروج')?'var(--r5)':type==='رجوع'?'var(--r1)':'#b8c4bf';
+  const div=document.createElement('div'); div.className='log-item';
+  div.innerHTML=`<i style="background:${col}"></i><div><b>${s.name}</b> · ${type}${dur!==''&&dur!=null?` · غاب ${mmss(dur*1000)}`:''}</div><small>${tStr(t)}</small>`;
   $('log').prepend(div);
+  if(!$('tab-log').classList.contains('on')){ unread++; updLogCount(); }
 }
-
 $('btnRec').onclick=async()=>{
   if(!recording){
-    if(!stations.length){ setStatus('ارسم محطة واحدة على الأقل'); return; }
-    const now=Date.now(); const d=new Date(now);
+    if(!stations.length){ toast('ارسم محطة واحدة على الأقل'); return; }
+    const now=Date.now(), d=new Date(now);
     session=`S-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-    stations.forEach(s=>{ newRuntime(s); s.lastSeen=now; addEvent(s,'بداية التسجيل',now,'',''); });
-    recording=true; $('btnRec').textContent='إيقاف التسجيل'; $('btnRec').classList.add('danger');
-    try{ wakeLock = await navigator.wakeLock?.request('screen'); }catch(e){}
-    setStatus('بيسجّل · الجلسة '+session);
+    stations.forEach(s=>{ const cal=s.calib; newRuntime(s); s.calib=cal; s.lastSeen=now; addEvent(s,'بداية التسجيل',now,'',''); });
+    recording=true; recStart=now; $('btnRec').classList.add('on');
+    try{ wakeLock=await navigator.wakeLock?.request('screen'); }catch(e){}
+    setPill('rec','بيسجّل');
   }else{
     const now=Date.now();
     stations.forEach(s=>{
-      if(s.absent) addEvent(s,'نهاية التسجيل والعامل غايب',now,Math.round((now-s.leftAt)/1000),'');
+      if(s.absent){ const dur=Math.round((now-s.leftAt)/1000); s.absTotal+=dur; addEvent(s,'نهاية التسجيل والعامل غايب',now,dur,''); }
       else addEvent(s,'نهاية التسجيل',now,'','');
     });
-    recording=false; $('btnRec').textContent='بدء التسجيل'; $('btnRec').classList.remove('danger');
+    recording=false; $('btnRec').classList.remove('on'); $('timer').textContent='';
     try{ wakeLock?.release(); }catch(e){}
-    await flush(); setStatus('اتوقف التسجيل');
+    await flush(); setPill('live','اتوقف التسجيل');
   }
 };
+setInterval(()=>{ if(recording) $('timer').textContent=mmss(Date.now()-recStart); },1000);
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState==='hidden') beacon();
+  else if(recording){ try{ wakeLock=await navigator.wakeLock?.request('screen'); }catch(e){} }
+});
 
-// aggregation every 3 seconds (median score of the window)
-const WIN=3;
+// aggregation every WIN seconds (median of the window)
 setInterval(()=>{
   const now=Date.now();
   stations.forEach(s=>{
     if(!s.frameScores.length) return;
     const arr=s.frameScores.sort((a,b)=>a.score-b.score);
     const m=arr[Math.floor(arr.length/2)]; s.frameScores=[];
-    s.cur=m;
+    s.cur=m; s.hist.push(m.score); if(s.hist.length>60) s.hist.shift();
     if(!recording) return;
-    s.secPresent+=WIN; s.sumScore+=m.score*WIN; if(m.score>=8) s.secHigh+=WIN;
-    const row=[session,cfg.line,s.name,dStr(now),tStr(now),m.score,risk(m.score).t,m.trunk,m.neck,m.legs,m.ua,m.la,m.wr,m.count];
+    s.secPresent+=WIN; s.sumScore+=m.score*WIN; if(m.score>=8) s.secHigh+=WIN; s.maxScore=Math.max(s.maxScore,m.score);
+    const a=m.ang, v=x=>x??'';
+    const row=[session,cfg.line,s.name,dStr(now),tStr(now),m.score,risk(m.score).t,m.trunk,m.neck,m.legs,m.ua,m.la,m.wr,m.count,
+      m.seated?'قاعد':'واقف',v(a.trunk),v(a.neck),v(a.ua),v(a.elbow),v(a.knee),LOADS[s.load||0],COUPS[s.coupling||0]];
     rebaRows.push(row); allReba.push(row);
   });
-  renderStations();
 },WIN*1000);
 
 // send to Google Sheet every 10s
 async function flush(){
-  if(!cfg.url || (!rebaRows.length && !eventRows.length)) return;
-  const body=JSON.stringify({reba:rebaRows,events:eventRows});
+  if(!cfg.url||(!rebaRows.length&&!eventRows.length)) return;
   const r=rebaRows.length, e=eventRows.length;
+  const body=JSON.stringify({reba:rebaRows.slice(0,r),events:eventRows.slice(0,e)});
   try{
     await fetch(cfg.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body});
     rebaRows.splice(0,r); eventRows.splice(0,e);
-    if(recording) setStatus('بيسجّل · آخر إرسال '+tStr(Date.now()));
-  }catch(err){ setStatus('مفيش نت · البيانات محفوظة وهتتبعت تاني'); }
+    if(recording) setPill('rec','بيسجّل · اتبعت '+tStr(Date.now()));
+  }catch(err){ setPill('warn','مفيش نت · البيانات محفوظة'); }
+}
+function beacon(){
+  if(!cfg.url||(!rebaRows.length&&!eventRows.length)||!navigator.sendBeacon) return;
+  if(navigator.sendBeacon(cfg.url,JSON.stringify({reba:rebaRows,events:eventRows}))){ rebaRows=[]; eventRows=[]; }
 }
 setInterval(flush,10000);
 
 // ---------- main loop ----------
-let lastT=0;
-function inRect(p,r){ return p.x>=r.x1&&p.x<=r.x2&&p.y>=r.y1&&p.y<=r.y2; }
+const BONES=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+const JOINTS=[11,12,13,14,15,16,23,24,25,26,27,28];
+let lastT=0, lastDet=0, personBoxes=[], personTime=0;
+const inRect=(p,r)=>p.x>=r.x1&&p.x<=r.x2&&p.y>=r.y1&&p.y<=r.y2;
+function rr(x,y,w,h,r){ ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); }
+
+function drawBody(lm,v,col,hideLegs,W,H,lw){
+  ctx.lineCap='round'; ctx.strokeStyle=col; ctx.lineWidth=lw;
+  for(const [a,b] of BONES){
+    if(hideLegs&&(a>=25||b>=25)) continue;
+    if((v[a]??0)<0.5||(v[b]??0)<0.5) continue;
+    ctx.beginPath(); ctx.moveTo(lm[a].x*W,lm[a].y*H); ctx.lineTo(lm[b].x*W,lm[b].y*H); ctx.stroke();
+  }
+  const sm={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2};
+  if((v[0]??0)>=0.5){
+    ctx.beginPath(); ctx.moveTo(sm.x*W,sm.y*H); ctx.lineTo(lm[0].x*W,lm[0].y*H); ctx.stroke();
+    ctx.beginPath(); ctx.arc(lm[0].x*W,lm[0].y*H,lw*2.2,0,Math.PI*2); ctx.stroke();
+  }
+  for(const i of JOINTS){
+    if(hideLegs&&i>=25) continue;
+    if((v[i]??0)<0.5) continue;
+    ctx.beginPath(); ctx.arc(lm[i].x*W,lm[i].y*H,lw*0.9,0,Math.PI*2);
+    ctx.fillStyle='#fff'; ctx.fill(); ctx.lineWidth=lw*0.6; ctx.stroke(); ctx.lineWidth=lw;
+  }
+}
+function pillText(txt,x,y,bg,fs){
+  ctx.font=`800 ${fs}px Cairo, sans-serif`; ctx.direction='rtl'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const w=ctx.measureText(txt).width+fs*1.1, h=fs*1.6;
+  rr(x-w/2,y-h/2,w,h,h/2); ctx.fillStyle=bg; ctx.fill();
+  ctx.fillStyle='#fff'; ctx.fillText(txt,x,y+1);
+}
+
 function loop(){
   requestAnimationFrame(loop);
-  if(!landmarker||video.readyState<2) return;
-  const t=performance.now(); if(t-lastT<90) return; lastT=t;
+  if(!camOn||!landmarker||video.readyState<2) return;
+  const t=performance.now(); if(t-lastT<70) return; lastT=t;
+  if(cv.width!==video.videoWidth||cv.height!==video.videoHeight){ cv.width=video.videoWidth; cv.height=video.videoHeight; }
+  const W=cv.width, H=cv.height, now=Date.now();
+  const lw=Math.max(3,W/200), fs=Math.max(15,Math.round(W/34));
+
+  // person detector (is this really a human?)
+  if(detector&&cfg.verify&&t-lastDet>300){
+    lastDet=t;
+    try{
+      const d=detector.detectForVideo(video,t);
+      personBoxes=(d.detections||[]).filter(x=>x.categories?.[0]?.score>=0.45).map(x=>{const b=x.boundingBox;
+        return {x1:b.originX/W,y1:b.originY/H,x2:(b.originX+b.width)/W,y2:(b.originY+b.height)/H};});
+      personTime=now;
+    }catch(e){}
+  }
+  const verifyOn=cfg.verify&&detector&&now-personTime<1500;
+
   const res=landmarker.detectForVideo(video,t);
-  ctx.drawImage(video,0,0,cv.width,cv.height);
-  const now=Date.now();
+  ctx.drawImage(video,0,0,W,H);
+
   const people=[];
   (res.landmarks||[]).forEach((lm,i)=>{
-    const w=res.worldLandmarks[i]; if(!w) return;
-    const vis=lm.map(p=>p.visibility??0);
-    // reject weak / fake bodies (clothes on chairs, partial shapes)
-    if(vis[11]<0.65 || vis[12]<0.65) return;
-    const hv=(vis[23]+vis[24])/2;
-    if(hv<0.5) return;
+    const w=res.worldLandmarks?.[i]; if(!w) return;
+    const v=lm.map(p=>p.visibility??0);
+    if(v[11]<0.6||v[12]<0.6||(v[23]+v[24])/2<0.45) return;
     const shM={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2}, hpM={x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2};
-    if(Math.hypot(shM.x-hpM.x,shM.y-hpM.y)<0.06) return;
-    people.push({lm,w,vis,pos:hpM,reba:null});
+    if(Math.hypot(shM.x-hpM.x,shM.y-hpM.y)<0.05) return;
+    const c={x:(shM.x+hpM.x)/2,y:(shM.y+hpM.y)/2};
+    if(verifyOn&&!personBoxes.some(b=>c.x>=b.x1-0.05&&c.x<=b.x2+0.05&&c.y>=b.y1-0.05&&c.y<=b.y2+0.05)) return;
+    people.push({lm,w,v,c});
   });
 
+  const used=new Set();
   stations.forEach(s=>{
     const r=s.r;
-    const inside=people.filter(p=>inRect(p.pos,r));
+    const cand=people.filter(p=>!used.has(p)&&inRect(p.c,r));
     let chosen=null;
-    if(inside.length){
+    if(cand.length){
       const cx=(r.x1+r.x2)/2, cy=(r.y1+r.y2)/2;
-      chosen=inside.sort((a,b)=>Math.hypot(a.pos.x-cx,a.pos.y-cy)-Math.hypot(b.pos.x-cx,b.pos.y-cy))[0];
-      // smooth the body between frames
-      const a=0.3;
-      s.sw = s.sw ? chosen.w.map((p,i)=>({x:s.sw[i].x+a*(p.x-s.sw[i].x),y:s.sw[i].y+a*(p.y-s.sw[i].y),z:s.sw[i].z+a*(p.z-s.sw[i].z)}))
-                  : chosen.w.map(p=>({x:p.x,y:p.y,z:p.z}));
-      chosen.reba=computeREBA(s.sw,chosen.vis);
-      s.live=chosen.reba; s.present=true; s.lastSeen=now;
-      s.frameScores.push({...chosen.reba,count:people.length});
-      if(recording && s.absent){ s.absent=false; addEvent(s,'رجوع',now,Math.round((now-s.leftAt)/1000),''); }
+      chosen=cand.sort((a,b)=>Math.hypot(a.c.x-cx,a.c.y-cy)-Math.hypot(b.c.x-cx,b.c.y-cy))[0];
+      used.add(chosen);
+    }
+    if(chosen){
+      s.streak++;
+      if(!s.fw){ s.fw=makeFilters(1.0,0.6); s.f2=makeFilters(1.2,3); }
+      const sw=filterPts(s.fw,chosen.w,t);
+      chosen.lmS=filterPts(s.f2,chosen.lm,t);
+      chosen.station=s;
+      const a=analyze(sw,chosen.v,s); chosen.a=a; s.live=a;
+      if(s.calib) { s.calib.tr.push(a.raw.trunk); s.calib.nk.push(a.raw.neck); }
+      if(s.streak>=4){
+        s.lastSeen=now;
+        s.frameScores.push({...a,count:people.length});
+        if(recording&&s.absent){
+          const dur=Math.round((now-s.leftAt)/1000); s.absent=false; s.absTotal+=dur;
+          addEvent(s,'رجوع',now,dur,'');
+        }
+      }
     }else{
-      s.present=false;
-      if(now-s.lastSeen>1500) s.sw=null;
-      if(recording && !s.absent && now-s.lastSeen>=cfg.abs*1000){
-        s.absent=true; s.leftAt=s.lastSeen; s.cur=null;
-        addEvent(s,'خروج من المحطة',s.lastSeen,'',`مسجّل بعد ${cfg.abs} ثانية غياب`);
+      s.streak=0;
+      if(now-s.lastSeen>1500){ s.fw=null; s.f2=null; }
+      if(recording&&!s.absent&&now-s.lastSeen>=cfg.abs*1000){
+        s.absent=true; s.leftAt=s.lastSeen; s.absCount++;
+        addEvent(s,'خروج من المحطة',s.lastSeen,'',`اتسجل بعد ${cfg.abs} ثانية غياب`);
       }
     }
-    // draw station box
-    const x=r.x1*cv.width,y=r.y1*cv.height,w=(r.x2-r.x1)*cv.width,h=(r.y2-r.y1)*cv.height;
-    const col = s.absent?'#c62a3a': (s.present&&s.cur? riskHex(s.cur.score):'#0f7a5c');
-    if(chosen) chosen.station=s;
-    ctx.lineWidth=4; ctx.strokeStyle=col; ctx.setLineDash(s.present?[]:[12,8]); ctx.strokeRect(x,y,w,h); ctx.setLineDash([]);
-    ctx.font='bold 20px Cairo, sans-serif'; ctx.textAlign='right';
-    const label=s.name+(s.absent?' · غايب':'');
-    const tw=ctx.measureText(label).width+16;
-    ctx.fillStyle=col; ctx.fillRect(x+w-tw,y,tw,28);
-    ctx.fillStyle='#fff'; ctx.fillText(label,x+w-8,y+21);
+    s.present=now-s.lastSeen<1200;
+    if(s.calib&&now>s.calib.until){
+      const c=s.calib; s.calib=null;
+      if(c.tr.length<8) toast('مفيش عامل ظاهر في '+s.name);
+      else{
+        const tr=median(c.tr), nk=median(c.nk);
+        if(Math.abs(tr)>20||Math.abs(nk)>35) toast('الوضع مش مفرود، جرّب تاني');
+        else{ s.cal={trunk:tr,neck:nk}; saveStations(); toast('تمت معايرة '+s.name); }
+      }
+    }
+
+    // station box
+    const x=r.x1*W,y=r.y1*H,w=(r.x2-r.x1)*W,h=(r.y2-r.y1)*H;
+    const col=s.absent?'#c62a3a':(s.present&&s.cur?riskHex(s.cur.score):'#0e7c66');
+    ctx.lineWidth=lw; ctx.strokeStyle=col; ctx.setLineDash(s.present?[]:[lw*4,lw*3]);
+    rr(x,y,w,h,lw*3); ctx.stroke(); ctx.setLineDash([]);
+    const label=s.name+(s.absent?' · غايب '+mmss(now-s.leftAt):'');
+    ctx.font=`800 ${fs}px Cairo, sans-serif`;
+    const tw=ctx.measureText(label).width+fs*1.2;
+    pillText(label,x+w-tw/2-lw*2,y+fs*1.2,col,fs);
   });
 
-  // draw bodies: station score (3-second median) for workers in stations
+  // bodies
   people.forEach(p=>{
-    const sc = p.station ? (p.station.cur?p.station.cur.score:p.reba.score) : computeREBA(p.w,p.vis).score;
-    const col = riskHex(sc);
-    drawer.drawConnectors(p.lm,PoseLandmarker.POSE_CONNECTIONS,{color:col,lineWidth:4});
-    drawer.drawLandmarks(p.lm,{color:'#ffffff',fillColor:col,radius:3});
-    const seatTxt = p.station&&p.reba&&p.reba.seated ? ' · قاعد' : '';
-    const txt='REBA '+sc+seatTxt;
-    const hx=p.lm[0].x*cv.width, hy=Math.max(24,p.lm[0].y*cv.height-30);
-    ctx.font='bold 22px Cairo, sans-serif'; ctx.textAlign='center';
-    const tw=ctx.measureText(txt).width+20;
-    ctx.fillStyle=col; ctx.fillRect(hx-tw/2,hy-22,tw,30);
-    ctx.fillStyle='#fff'; ctx.fillText(txt,hx,hy);
+    const st=p.station, lm=p.lmS||p.lm;
+    if(!st){ drawBody(lm,p.v,'rgba(255,255,255,.75)',false,W,H,lw*0.7); return; }
+    const sc=st.cur?st.cur.score:p.a.score;
+    const col=riskHex(sc);
+    drawBody(lm,p.v,col,st.mode==='sit',W,H,lw);
+    const topY=Math.min(lm[0].y,lm[11].y,lm[12].y)*H;
+    const hx=((p.v[0]??0)>=0.5?lm[0].x:(lm[11].x+lm[12].x)/2)*W;
+    pillText(`${sc} · ${risk(sc).t}${p.a.seated?' · قاعد':''}`,hx,Math.max(fs*1.4,topY-fs*2.2),col,fs);
   });
 
   if(drawMode&&dragStart&&dragNow){
-    ctx.strokeStyle='#0f7a5c'; ctx.lineWidth=3; ctx.setLineDash([8,6]);
-    ctx.strokeRect(dragStart.x*cv.width,dragStart.y*cv.height,(dragNow.x-dragStart.x)*cv.width,(dragNow.y-dragStart.y)*cv.height);
+    ctx.strokeStyle='#0e7c66'; ctx.lineWidth=lw; ctx.setLineDash([lw*3,lw*2]);
+    ctx.strokeRect(dragStart.x*W,dragStart.y*H,(dragNow.x-dragStart.x)*W,(dragNow.y-dragStart.y)*H);
     ctx.setLineDash([]);
   }
+  const chip=$('chipPeople');
+  chip.textContent=`الأشخاص: ${people.length}`; chip.classList.remove('hidden');
 }
 
 // ---------- Excel ----------
-$('btnXlsx').onclick=()=>{
+function exportXlsx(){
   const wb=XLSX.utils.book_new();
-  const h1=['الجلسة','الخط','المحطة','التاريخ','الوقت','درجة REBA','مستوى الخطر','الجذع','الرقبة','الرجلين','الذراع العلوي','الساعد','الرسغ','عدد الأشخاص في الكادر'];
+  const h1=['الجلسة','الخط','المحطة','التاريخ','الوقت','درجة REBA','مستوى الخطر','الجذع','الرقبة','الرجلين','الذراع العلوي','الساعد','الرسغ','عدد الأشخاص في الكادر',
+    'الوضع','زاوية الجذع','زاوية الرقبة','زاوية الذراع العلوي','زاوية الكوع','زاوية الركبة','الحمل','القبضة'];
   const h2=['الجلسة','الخط','المحطة','الحدث','التاريخ','الوقت','مدة الغياب (ثانية)','ملاحظة'];
+  const h3=['المحطة','متوسط REBA','أعلى درجة','نسبة وقت الخطر العالي','دقايق التواجد','مرات الغياب','إجمالي الغياب (ثانية)'];
+  const sum=stations.map(s=>[s.name,s.secPresent?+(s.sumScore/s.secPresent).toFixed(1):'',s.maxScore||'',
+    s.secPresent?Math.round(s.secHigh*100/s.secPresent)+'%':'',+(s.secPresent/60).toFixed(1),s.absCount,s.absTotal]);
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h3,...sum]),'ملخص المحطات');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h1,...allReba]),'REBA');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h2,...allEvents]),'الخروج والرجوع');
   XLSX.writeFile(wb,`REBA_${session||'live'}.xlsx`);
-};
+}
+$('btnXlsx').onclick=exportXlsx; $('btnXlsx2').onclick=exportXlsx;
 
 renderStations();
-setStatus(cfg.url?'جاهز':'جاهز · حط رابط Apps Script في الإعدادات');
+setPill('','جاهز');
 </script>
 </body>
 </html>
